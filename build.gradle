@@ -32,16 +32,26 @@ dependencies {
 
     // Local mod jars: present at compile time only, loaded at runtime by NeoForge/FML.
     // Includes sable, create, createbigcannons and the optional let_it_walk.
-    compileOnly fileTree(dir: 'libs', include: '*.jar')
+    compileOnly fileTree(dir: 'libs', include: ['*.jar'])
 
-    // Sable embeds its companion API as a jar-in-jar; expose that nested jar for
-    // compilation so Sable's public API (Pose3dc, SubLevel, ...) resolves cleanly.
+    // Sable embeds its companion API (Pose3dc, Pose3d, ...) as jar-in-jar entries
+    // under META-INF/jarjar/. Unpack those nested jars into build/ so javac can
+    // resolve Sable's public math API without relying on Gradle's zipTree elements.
     def sableJar = file('libs/sable-neoforge-1.21.1-2.0.3.jar')
     if (sableJar.exists()) {
-        def companionJar = zipTree(sableJar).matching {
-            include 'META-INF/jarjar/sable-companion-common-*.jar'
-        }.elements.get().single().asFile
-        compileOnly zipTree(companionJar)
+        def nestedDir = layout.buildDirectory.dir('sable-jarjar').get().asFile
+        new java.util.zip.ZipFile(sableJar).withCloseable { zip ->
+            def entries = zip.entries()
+            while (entries.hasMoreElements()) {
+                def entry = entries.nextElement()
+                if (!entry.directory && entry.name.startsWith('META-INF/jarjar/sable-companion-common-') && entry.name.endsWith('.jar')) {
+                    def nestedJar = new File(nestedDir, entry.name.tokenize('/').last())
+                    nestedJar.parentFile.mkdirs()
+                    nestedJar.bytes = zip.getInputStream(entry).bytes
+                    compileOnly files(nestedJar)
+                }
+            }
+        }
     }
 }
 
