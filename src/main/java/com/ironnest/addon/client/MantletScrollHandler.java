@@ -5,11 +5,14 @@ import com.ironnest.addon.content.mantlet.MantletSpanPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.client.event.InputEvent;
 
 /** Shift + mouse wheel over a mantlet block resizes the turret-to-barrel span. */
+@EventBusSubscriber(modid = IronNested.MOD_ID, value = Dist.CLIENT)
 public final class MantletScrollHandler {
 
     private MantletScrollHandler() {}

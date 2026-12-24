@@ -18,7 +18,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 import java.util.HashSet;
@@ -32,6 +34,7 @@ import java.util.UUID;
  * into world space with that sub-level's interpolated render pose before driving the shared
  * Verlet chain. Without this transform cables dangle through unrelated geometry.
  */
+@EventBusSubscriber(modid = IronNested.MOD_ID, value = Dist.CLIENT)
 public final class CableRenderer {
     private static final ResourceLocation CABLE_TEXTURE = IronNested.rl("textures/entity/power_cable.png");
     private static final RenderType CABLE_TYPE = RenderType.entityCutoutNoCull(CABLE_TEXTURE);

@@ -1,8 +1,5 @@
 package com.ironnest.addon;
 
-import com.ironnest.addon.client.CableRenderer;
-import com.ironnest.addon.client.MantletRenderer;
-import com.ironnest.addon.client.MantletScrollHandler;
 import com.ironnest.addon.content.CableAnchorRegistry;
 import com.ironnest.addon.content.ModContent;
 import com.ironnest.addon.content.mantlet.MantletBlock;
@@ -37,9 +34,6 @@ public class IronNested {
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::registerPayloads);
 
-        NeoForge.EVENT_BUS.addListener(CableRenderer::onRenderLevel);
-        NeoForge.EVENT_BUS.addListener(MantletRenderer::onRenderLevelStage);
-        NeoForge.EVENT_BUS.addListener(MantletScrollHandler::onScroll);
         NeoForge.EVENT_BUS.addListener(this::onRightClickBlock);
     }
 

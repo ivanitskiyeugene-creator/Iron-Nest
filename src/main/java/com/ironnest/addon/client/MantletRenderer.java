@@ -16,7 +16,9 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
@@ -27,6 +29,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
  * block's local position and the containing Sable sub-level's interpolated render pose,
  * so the mantlet follows the turret/barrel and survives gun disassembly/reassembly.
  */
+@EventBusSubscriber(modid = IronNested.MOD_ID, value = Dist.CLIENT)
 public final class MantletRenderer {
     private static final RenderType CANVAS = RenderType.entityCutoutNoCull(
             IronNested.rl("textures/entity/gun_mantlet.png"));
