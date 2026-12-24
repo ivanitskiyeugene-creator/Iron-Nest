@@ -6,6 +6,8 @@ import com.ironnest.addon.content.ModContent;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -43,53 +45,60 @@ public final class MantletPayloads {
 
     private static void handleAdd(AddPayload payload, IPayloadContext context) {
         if (!hasRiveter(context) || !payload.link.isComplete()) return;
-        var level = context.player().level();
-        MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
-        data.put(payload.link);
-        PacketDistributor.sendToAllPlayers(new SyncPayload(data.copyLinks()));
-    }
-
-    private static void handleUpdate(UpdatePayload payload, IPayloadContext context) {
-        if (!hasRiveter(context)) return;
-        var level = context.player().level();
-        MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
-        MantletLink link = data.get(payload.id);
-        if (link == null) return;
-        switch (payload.action) {
-            case 0 -> link.setSlack(payload.value);
-            case 1 -> link.setColor((int) payload.value);
-            case 2 -> link.adjustBevel(payload.index, payload.value);
-            case 3 -> {
-                // Manual bevel adjustment on the player's in-progress selection point.
-                MantletSelection selection = MantletSelection.get(context.player());
-                MantletPoint[] points = selection.currentPoints();
-                if (payload.index >= 0 && payload.index < points.length && points[payload.index] != null) {
-                    MantletPoint p = points[payload.index];
-                    float next = Math.max(-45.0F, Math.min(45.0F, p.bevelDegrees() + payload.value));
-                    points[payload.index] = p.withBevel(next);
-                }
-            }
-            default -> {
-                return;
-            }
-        }
-        data.setDirty();
-        PacketDistributor.sendToAllPlayers(new SyncPayload(data.copyLinks()));
-    }
-
-    private static void handleRemove(RemovePayload payload, IPayloadContext context) {
-        if (!hasRiveter(context)) return;
-        var level = context.player().level();
-        MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
-        if (data.remove(payload.id)) {
+        Level level = context.player().level();
+        if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            data.put(payload.link);
             PacketDistributor.sendToAllPlayers(new SyncPayload(data.copyLinks()));
         }
     }
 
-    public static void syncLevel(net.minecraft.world.level.Level level) {
-        if (level.isClientSide) return;
-        MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
-        PacketDistributor.sendToAllPlayers(new SyncPayload(data.copyLinks()));
+    private static void handleUpdate(UpdatePayload payload, IPayloadContext context) {
+        if (!hasRiveter(context)) return;
+        Level level = context.player().level();
+        if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            MantletLink link = data.get(payload.id);
+            if (link == null) return;
+            switch (payload.action) {
+                case 0 -> link.setSlack(payload.value);
+                case 1 -> link.setColor((int) payload.value);
+                case 2 -> link.adjustBevel(payload.index, payload.value);
+                case 3 -> {
+                    // Manual bevel adjustment on the player's in-progress selection point.
+                    MantletSelection selection = MantletSelection.get(context.player());
+                    MantletPoint[] points = selection.currentPoints();
+                    if (payload.index >= 0 && payload.index < points.length && points[payload.index] != null) {
+                        MantletPoint p = points[payload.index];
+                        float next = Math.max(-45.0F, Math.min(45.0F, p.bevelDegrees() + payload.value));
+                        points[payload.index] = p.withBevel(next);
+                    }
+                }
+                default -> {
+                    return;
+                }
+            }
+            data.setDirty();
+            PacketDistributor.sendToAllPlayers(new SyncPayload(data.copyLinks()));
+        }
+    }
+
+    private static void handleRemove(RemovePayload payload, IPayloadContext context) {
+        if (!hasRiveter(context)) return;
+        Level level = context.player().level();
+        if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            if (data.remove(payload.id)) {
+                PacketDistributor.sendToAllPlayers(new SyncPayload(data.copyLinks()));
+            }
+        }
+    }
+
+    public static void syncLevel(Level level) {
+        if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            PacketDistributor.sendToAllPlayers(new SyncPayload(data.copyLinks()));
+        }
     }
 
     public record AddPayload(MantletLink link) implements CustomPacketPayload {
