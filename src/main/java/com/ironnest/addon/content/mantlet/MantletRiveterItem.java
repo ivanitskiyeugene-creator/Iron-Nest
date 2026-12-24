@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.TooltipContext;
+import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -77,7 +77,7 @@ public class MantletRiveterItem extends Item {
         if (pose == null) return InteractionResult.FAIL;
         Vec3 localPos = pose.transformPositionInverse(click);
         Vec3 localNormal = pose.transformNormalInverse(
-                Vec3.atLowerCornerOf(context.getHitResult().getDirection().getNormal())).normalize();
+                Vec3.atLowerCornerOf(context.getClickedFace().getNormal())).normalize();
 
         MantletSelection selection = MantletSelection.get(player);
         boolean complete = selection.addPoint(player, subLevel.getUniqueId(), localPos, localNormal);

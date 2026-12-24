@@ -22,7 +22,7 @@ public record MantletPoint(
     public static final Codec<MantletPoint> CODEC = Codec.STRING.comapFlatMap(
             str -> {
                 String[] parts = str.split(",");
-                if (parts.length != 8) return com.mojang.serialization.DataResult.error("Invalid mantlet point");
+                if (parts.length != 8) return com.mojang.serialization.DataResult.error(() -> "Invalid mantlet point");
                 try {
                     return com.mojang.serialization.DataResult.success(new MantletPoint(
                             new Vec3(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2])),
@@ -30,7 +30,7 @@ public record MantletPoint(
                             Float.parseFloat(parts[6]),
                             java.util.UUID.fromString(parts[7])));
                 } catch (Exception e) {
-                    return com.mojang.serialization.DataResult.error("Invalid mantlet point: " + e.getMessage());
+                    return com.mojang.serialization.DataResult.error(() -> "Invalid mantlet point: " + e.getMessage());
                 }
             },
             p -> p.localPos.x() + "," + p.localPos.y() + "," + p.localPos.z() + ","
