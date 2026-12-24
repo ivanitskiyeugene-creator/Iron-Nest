@@ -1,8 +1,6 @@
 package com.ironnest.addon.content.mantlet;
 
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.UUIDUtil;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.nbt.CompoundTag;
@@ -12,49 +10,69 @@ import net.minecraft.world.phys.Vec3;
  * One exact fractional point on a Sable sub-level surface (or in the normal world when
  * {@code subLevelId} is empty). Coordinates are local to the sub-level pose, so moving or
  * reassembling the turret / gun carries the point with it.
+ *
+ * <p>{@code offset} is the player's custom shift along the face normal and {@code degrees}
+ * is the custom flange / bevel angle in degrees (both editable per point).
  */
 public record MantletPoint(
         Vec3 localPos,
         Vec3 normal,
-        float bevelDegrees,
+        float offset,
+        float degrees,
         java.util.UUID subLevelId) {
 
-    public static final Codec<MantletPoint> CODEC = Codec.STRING.comapFlatMap(
-            str -> {
-                String[] parts = str.split(",");
-                if (parts.length != 8) return com.mojang.serialization.DataResult.error(() -> "Invalid mantlet point");
-                try {
-                    return com.mojang.serialization.DataResult.success(new MantletPoint(
-                            new Vec3(Double.parseDouble(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2])),
-                            new Vec3(Double.parseDouble(parts[3]), Double.parseDouble(parts[4]), Double.parseDouble(parts[5])),
-                            Float.parseFloat(parts[6]),
-                            java.util.UUID.fromString(parts[7])));
-                } catch (Exception e) {
-                    return com.mojang.serialization.DataResult.error(() -> "Invalid mantlet point: " + e.getMessage());
-                }
-            },
-            p -> p.localPos.x() + "," + p.localPos.y() + "," + p.localPos.z() + ","
-                    + p.normal.x() + "," + p.normal.y() + "," + p.normal.z() + ","
-                    + p.bevelDegrees + "," + p.subLevelId);
+    public static final java.util.UUID WORLD_LEVEL = new java.util.UUID(0L, 0L);
+    public static final float MAX_OFFSET = 0.75F;
+    public static final float MAX_DEGREES = 180.0F;
 
     public static final StreamCodec<RegistryFriendlyByteBuf, MantletPoint> STREAM_CODEC =
             StreamCodec.of(MantletPoint::write, MantletPoint::read);
 
-    public static final java.util.UUID WORLD_LEVEL = new java.util.UUID(0L, 0L);
-
     public MantletPoint {
         if (localPos == null || normal == null) throw new IllegalArgumentException("null mantlet point vectors");
         if (subLevelId == null) subLevelId = WORLD_LEVEL;
+        offset = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, offset));
+        degrees = Math.max(-MAX_DEGREES, Math.min(MAX_DEGREES, degrees));
+    }
+
+    /** Convenience constructor for a freshly clicked point with zero offset and angle. */
+    public MantletPoint(Vec3 localPos, Vec3 normal, java.util.UUID subLevelId) {
+        this(localPos, normal, 0.0F, 0.0F, subLevelId);
+    }
+
+    /** Backward-compatible constructor used by older persisted links. */
+    public MantletPoint(Vec3 localPos, Vec3 normal, float bevelDegrees, java.util.UUID subLevelId) {
+        this(localPos, normal, 0.0F, bevelDegrees, subLevelId);
     }
 
     public boolean isWorld() {
         return WORLD_LEVEL.equals(subLevelId);
     }
 
+    /** Final position after applying the custom normal shift, in sub-level local space. */
+    public Vec3 shiftedLocalPos() {
+        return localPos.add(normal.scale(offset));
+    }
+
+    /** Final position in world space once the sub-level pose is known. */
+    public Vec3 worldPos(Pose3dc pose) {
+        Vec3 local = shiftedLocalPos();
+        return pose == null ? local : pose.transformPosition(local);
+    }
+
+    public MantletPoint withOffset(float value) {
+        return new MantletPoint(localPos, normal, value, degrees, subLevelId);
+    }
+
+    public MantletPoint withDegrees(float value) {
+        return new MantletPoint(localPos, normal, offset, value, subLevelId);
+    }
+
     public static MantletPoint read(RegistryFriendlyByteBuf buf) {
         return new MantletPoint(
                 new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
                 new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
+                buf.readFloat(),
                 buf.readFloat(),
                 buf.readUUID());
     }
@@ -66,12 +84,9 @@ public record MantletPoint(
         buf.writeDouble(point.normal.x());
         buf.writeDouble(point.normal.y());
         buf.writeDouble(point.normal.z());
-        buf.writeFloat(point.bevelDegrees);
+        buf.writeFloat(point.offset);
+        buf.writeFloat(point.degrees);
         buf.writeUUID(point.subLevelId);
-    }
-
-    public MantletPoint withBevel(float degrees) {
-        return new MantletPoint(localPos, normal, degrees, subLevelId);
     }
 
     public CompoundTag save() {
@@ -82,7 +97,8 @@ public record MantletPoint(
         tag.putDouble("NX", normal.x());
         tag.putDouble("NY", normal.y());
         tag.putDouble("NZ", normal.z());
-        tag.putFloat("Bevel", bevelDegrees);
+        tag.putFloat("Offset", offset);
+        tag.putFloat("Degrees", degrees);
         tag.putUUID("SubLevel", subLevelId);
         return tag;
     }
@@ -91,7 +107,9 @@ public record MantletPoint(
         return new MantletPoint(
                 new Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z")),
                 new Vec3(tag.getDouble("NX"), tag.getDouble("NY"), tag.getDouble("NZ")),
-                tag.getFloat("Bevel"),
+                tag.contains("Offset") ? tag.getFloat("Offset") : 0.0F,
+                tag.contains("Degrees") ? tag.getFloat("Degrees")
+                        : (tag.contains("Bevel") ? tag.getFloat("Bevel") : 0.0F),
                 tag.contains("SubLevel") ? tag.getUUID("SubLevel") : WORLD_LEVEL);
     }
 }

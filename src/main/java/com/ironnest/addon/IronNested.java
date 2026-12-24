@@ -35,7 +35,10 @@ public class IronNested {
         NeoForge.EVENT_BUS.addListener(CableRenderer::onRenderLevel);
         NeoForge.EVENT_BUS.addListener(MantletRenderer::onRenderLevelStage);
         NeoForge.EVENT_BUS.addListener(MantletClientState::onMouseScroll);
+        NeoForge.EVENT_BUS.addListener(MantletClientState::onKeyPress);
         NeoForge.EVENT_BUS.addListener(MantletClientState::onClientTick);
+        NeoForge.EVENT_BUS.addListener(MantletClientState::onRightClickBlock);
+        NeoForge.EVENT_BUS.addListener(MantletClientState::onRenderOverlay);
         NeoForge.EVENT_BUS.addListener(this::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
     }

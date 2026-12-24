@@ -1,13 +1,15 @@
 package com.ironnest.addon.client;
 
 import com.ironnest.addon.IronNested;
-import com.ironnest.addon.content.mantlet.MantletPhysics;
+import com.ironnest.addon.content.ModContent;
 import com.ironnest.addon.content.mantlet.MantletGeometry;
 import com.ironnest.addon.content.mantlet.MantletLink;
+import com.ironnest.addon.content.mantlet.MantletPhysics;
 import com.ironnest.addon.content.mantlet.MantletPoint;
 import com.ironnest.addon.content.mantlet.MantletSelection;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,28 +18,32 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
+import java.util.List;
 
 /**
- * Procedural 3D conical canvas mantlet, riveted 3D flanges with 0 / +/-45 degree bevel
- * tilt, and the subtle brass-tinted 1..6 preview + sight guide lines.
+ * Draws the riveted industrial canvas mantlet and Create-style selection highlights:
+ * glowing brass outlines on every selected block, dashed ring loops, per-point shift and
+ * angle markers, and riveted 3D flanges on both rings.
  */
 public final class MantletRenderer {
 
     private static final int MIN_LIGHT = 0x3F3F3F;
-    private static final int HOLOGRAM_LIGHT = 0xC0C0C0;
+    private static final int HOLOGRAM_LIGHT = 0xE0E0E0;
     private static final int RING_SIDES = 8;
-    private static final float RING_RADIUS = 0.085F;
-    private static final float FLANGE_THICKNESS = 0.032F;
+    private static final float RING_RADIUS = 0.09F;
+    private static final float FLANGE_THICKNESS = 0.028F;
+    private static final float OUTLINE_WIDTH = 0.028F;
 
-    // RenderType expects a full resource path including "textures/" and ".png".
     private static final RenderType CANVAS = RenderType.entityCutoutNoCull(
             IronNested.rl("textures/entity/gun_mantlet.png"));
     private static final RenderType RIVET = RenderType.entityCutoutNoCull(
             IronNested.rl("textures/entity/gun_mantlet_rivet.png"));
-    private static final RenderType HOLOGRAM = RenderType.entityCutoutNoCull(
+    private static final RenderType PREVIEW = RenderType.entityCutoutNoCull(
             IronNested.rl("textures/entity/gun_mantlet_preview.png"));
 
     private MantletRenderer() {}
@@ -61,19 +67,15 @@ public final class MantletRenderer {
         }
 
         Player player = mc.player;
-        if (player != null && isHoldingRiveter(player)) {
-            renderSelection(level, player, partialTick, stack, source);
+        if (player != null && (player.getMainHandItem().is(ModContent.MANTLET_RIVETER.get())
+                || player.getOffhandItem().is(ModContent.MANTLET_RIVETER.get()))) {
+            renderSelection(level, partialTick, stack, source);
         }
 
         source.endBatch(CANVAS);
         source.endBatch(RIVET);
-        source.endBatch(HOLOGRAM);
+        source.endBatch(PREVIEW);
         stack.popPose();
-    }
-
-    private static boolean isHoldingRiveter(Player player) {
-        return player.getMainHandItem().is(com.ironnest.addon.content.ModContent.MANTLET_RIVETER.get())
-                || player.getOffhandItem().is(com.ironnest.addon.content.ModContent.MANTLET_RIVETER.get());
     }
 
     private static int lightAt(Level level, Vec3 pos) {
@@ -96,66 +98,69 @@ public final class MantletRenderer {
         float g = ((color >> 8) & 0xFF) / 255.0F;
         float b = (color & 0xFF) / 255.0F;
 
-        // Six radial canvas gores, each with large longitudinal folds, joined into a
-        // continuous conical sleeve between the turret embrasure and the gun barrel.
         VertexConsumer canvas = buffers.getBuffer(CANVAS);
         PoseStack.Pose pose = stack.last();
-        for (int i = 0; i < MantletLink.POINT_COUNT; i++) {
-            int next = (i + 1) % MantletLink.POINT_COUNT;
+        int strandsCount = strands.length;
+
+        for (int i = 0; i < strandsCount; i++) {
+            int next = (i + 1) % strandsCount;
             Vec3[] a = strands[i];
             Vec3[] c = strands[next];
             for (int seg = 0; seg < MantletPhysics.NODES_PER_STRAND - 1; seg++) {
                 double v0 = (double) seg / (MantletPhysics.NODES_PER_STRAND - 1);
                 double v1 = (double) (seg + 1) / (MantletPhysics.NODES_PER_STRAND - 1);
+                // Three columns per gore give a subtle taut pleat without wild folds.
                 for (int cross = 0; cross < 3; cross++) {
                     double u0 = (double) cross / 3.0;
                     double u1 = (double) (cross + 1) / 3.0;
-                    Vec3 p00 = foldPoint(a[seg], c[seg], u0, seg, i);
-                    Vec3 p01 = foldPoint(a[seg], c[seg], u1, seg, i);
-                    Vec3 p10 = foldPoint(a[seg + 1], c[seg + 1], u0, seg + 1, i);
-                    Vec3 p11 = foldPoint(a[seg + 1], c[seg + 1], u1, seg + 1, i);
-                    emitQuad(level, canvas, pose, p00, p01, p11, p10,
-                            (float) (i / 6.0 + u0 * (1.0 / 6.0)), (float) v0,
-                            (float) (i / 6.0 + u1 * (1.0 / 6.0)), (float) v1, r, g, b);
+                    Vec3 p00 = gorePoint(a[seg], c[seg], u0, seg, i);
+                    Vec3 p01 = gorePoint(a[seg], c[seg], u1, seg, i);
+                    Vec3 p10 = gorePoint(a[seg + 1], c[seg + 1], u0, seg + 1, i);
+                    Vec3 p11 = gorePoint(a[seg + 1], c[seg + 1], u1, seg + 1, i);
+                    emitQuad(canvas, pose, p00, p01, p11, p10,
+                            (float) (i / (double) strandsCount + u0 / strandsCount), (float) v0,
+                            (float) (i / (double) strandsCount + u1 / strandsCount), (float) v1,
+                            r, g, b, lightAt(level, p00.lerp(p11, 0.5)));
                 }
             }
         }
 
-        // Twelve riveted 3D flanges / collars flush with each surface tilt.
+        // Riveted flanges at every point of both rings, honouring custom offset and angle.
         VertexConsumer rivet = buffers.getBuffer(RIVET);
-        for (int i = 0; i < MantletLink.POINT_COUNT; i++) {
-            MantletPoint tp = link.turretPoints().get(i);
-            MantletPoint bp = link.barrelPoints().get(i);
-            Vec3 tw = MantletGeometry.toWorld(level, tp, partialTick);
-            Vec3 bw = MantletGeometry.toWorld(level, bp, partialTick);
-            if (tw == null || bw == null) continue;
-            renderFlange(level, rivet, pose, tw,
-                    MantletGeometry.normalToWorld(level, tp, partialTick), tp.bevelDegrees());
-            renderFlange(level, rivet, pose, bw,
-                    MantletGeometry.normalToWorld(level, bp, partialTick), bp.bevelDegrees());
+        emitRingFlanges(level, rivet, pose, link.turretPoints(), partialTick);
+        emitRingFlanges(level, rivet, pose, link.barrelPoints(), partialTick);
+    }
+
+    private static void emitRingFlanges(Level level, VertexConsumer vc, PoseStack.Pose pose,
+                                        List<MantletPoint> points, float partialTick) {
+        for (MantletPoint p : points) {
+            Vec3 world = MantletGeometry.toWorld(level, p, partialTick);
+            if (world == null) continue;
+            Vec3 normal = MantletGeometry.normalToWorld(level, p, partialTick);
+            renderFlange(vc, pose, world, normal, p.degrees());
         }
     }
 
-    /** Large longitudinal folds across each gore (radial bulge alternating by strand). */
-    private static Vec3 foldPoint(Vec3 left, Vec3 right, double u, int seg, int strand) {
-        double bulge = Math.sin(Math.PI * u) * Math.sin(Math.PI * (seg + 0.5) / MantletPhysics.NODES_PER_STRAND);
-        double amplitude = (strand % 2 == 0 ? 0.055 : -0.035) * (0.4 + 0.6 * Math.sin(Math.PI * u));
+    /** Subtle pleat between adjacent canvas strands. */
+    private static Vec3 gorePoint(Vec3 left, Vec3 right, double u, int seg, int strand) {
         Vec3 mid = left.lerp(right, u);
-        Vec3 radial = right.subtract(left).cross(new Vec3(0, 1, 0));
-        if (radial.lengthSqr() < 1.0E-6) radial = right.subtract(left).cross(new Vec3(1, 0, 0));
-        return mid.add(radial.normalize().scale(bulge * amplitude));
+        double bulge = Math.sin(Math.PI * u) * Math.sin(Math.PI * (seg + 0.5) / MantletPhysics.NODES_PER_STRAND);
+        Vec3 across = right.subtract(left);
+        Vec3 radial = across.cross(new Vec3(0, 1, 0));
+        if (radial.lengthSqr() < 1.0E-6) radial = across.cross(new Vec3(1, 0, 0));
+        if (radial.lengthSqr() < 1.0E-6) return mid;
+        return mid.add(radial.normalize().scale(bulge * (strand % 2 == 0 ? 0.035 : -0.02)));
     }
 
-    private static void renderFlange(Level level, VertexConsumer vc, PoseStack.Pose pose, Vec3 pos,
-                                     Vec3 worldNormal, float bevelDegrees) {
-        Vec3 n = (worldNormal.lengthSqr() < 1.0E-6) ? new Vec3(0, 1, 0) : worldNormal.normalize();
+    private static void renderFlange(VertexConsumer vc, PoseStack.Pose pose, Vec3 pos,
+                                     Vec3 worldNormal, float degrees) {
+        Vec3 n = worldNormal.lengthSqr() < 1.0E-6 ? new Vec3(0, 1, 0) : worldNormal.normalize();
         Vec3 tangent = Math.abs(n.y) < 0.9 ? n.cross(new Vec3(0, 1, 0)).normalize()
                 : n.cross(new Vec3(1, 0, 0)).normalize();
         Vec3 bitangent = n.cross(tangent).normalize();
 
-        // Manual +/-45 degree tilt around the tangent, on top of the face normal alignment.
-        if (Math.abs(bevelDegrees) > 0.01F) {
-            double rad = Math.toRadians(bevelDegrees);
+        if (Math.abs(degrees) > 0.01F) {
+            double rad = Math.toRadians(degrees);
             double c = Math.cos(rad);
             double s = Math.sin(rad);
             Vec3 tiltedN = n.scale(c).add(bitangent.scale(s)).normalize();
@@ -163,7 +168,6 @@ public final class MantletRenderer {
             n = tiltedN;
         }
 
-        // Outer riveted collar: an 8-sided extruded ring sitting flush on the surface.
         for (int k = 0; k < RING_SIDES; k++) {
             double a0 = 2.0 * Math.PI * k / RING_SIDES;
             double a1 = 2.0 * Math.PI * (k + 1) / RING_SIDES;
@@ -179,116 +183,167 @@ public final class MantletRenderer {
             Vec3 top1 = o1.add(n.scale(FLANGE_THICKNESS));
             Vec3 ti0 = i0.add(n.scale(FLANGE_THICKNESS * 1.4));
             Vec3 ti1 = i1.add(n.scale(FLANGE_THICKNESS * 1.4));
-            // Front face of the collar.
-            emitQuad(level, vc, pose, ti0, ti1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F, 0.78F, 0.79F, 0.80F);
-            // Outer rim of the collar.
-            emitQuad(level, vc, pose, o0, o1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F, 0.55F, 0.56F, 0.58F);
-            // Rivet head sitting on each collar segment.
+            emitQuad(vc, pose, ti0, ti1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F, 0.82F, 0.64F, 0.28F, HOLOGRAM_LIGHT);
+            emitQuad(vc, pose, o0, o1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F, 0.45F, 0.36F, 0.22F, HOLOGRAM_LIGHT);
             Vec3 rivetPos = pos.add(tangent.scale(Math.cos((a0 + a1) * 0.5) * RING_RADIUS * 0.78))
                     .add(bitangent.scale(Math.sin((a0 + a1) * 0.5) * RING_RADIUS * 0.78))
                     .add(n.scale(FLANGE_THICKNESS * 1.5));
-            emitSmallDiamond(level, vc, pose, rivetPos, tangent, bitangent, n, 0.018F, false);
+            emitDiamond(vc, pose, rivetPos, tangent, bitangent, n, 0.016F, 0.86F, 0.65F, 0.32F);
         }
     }
 
-    private static void emitSmallDiamond(Level level, VertexConsumer vc, PoseStack.Pose pose, Vec3 center,
-                                         Vec3 tx, Vec3 ty, Vec3 n, double r, boolean hologram) {
+    private static void emitDiamond(VertexConsumer vc, PoseStack.Pose pose, Vec3 center,
+                                    Vec3 tx, Vec3 ty, Vec3 n, double r, float cr, float cg, float cb) {
         Vec3 p0 = center.add(tx.scale(r));
         Vec3 p1 = center.add(ty.scale(r));
         Vec3 p2 = center.subtract(tx.scale(r));
         Vec3 p3 = center.subtract(ty.scale(r));
         Vec3 tip = center.add(n.scale(r * 0.8));
-        emitTri(level, vc, pose, p0, p1, tip, 0.88F, 0.86F, 0.82F, hologram);
-        emitTri(level, vc, pose, p1, p2, tip, 0.88F, 0.86F, 0.82F, hologram);
-        emitTri(level, vc, pose, p2, p3, tip, 0.88F, 0.86F, 0.82F, hologram);
-        emitTri(level, vc, pose, p3, p0, tip, 0.88F, 0.86F, 0.82F, hologram);
+        emitTri(vc, pose, p0, p1, tip, cr, cg, cb);
+        emitTri(vc, pose, p1, p2, tip, cr, cg, cb);
+        emitTri(vc, pose, p2, p3, tip, cr, cg, cb);
+        emitTri(vc, pose, p3, p0, tip, cr, cg, cb);
     }
 
-    private static void renderSelection(Level level, Player player, float partialTick,
+    /** Draws glowing Create-style block outlines for every selected point and the ring loops. */
+    private static void renderSelection(Level level, float partialTick,
                                         PoseStack stack, MultiBufferSource buffers) {
-        MantletSelection selection = MantletSelection.get(player);
-        VertexConsumer vc = buffers.getBuffer(HOLOGRAM);
+        MantletSelection sel = MantletClientState.selection();
+        if (sel.stage() == MantletSelection.Stage.DONE) return;
+
+        VertexConsumer vc = buffers.getBuffer(PREVIEW);
         PoseStack.Pose pose = stack.last();
-        Vec3 eye = player.getEyePosition(partialTick).add(player.getViewVector(partialTick).scale(12.0));
 
-        for (int stage = 0; stage < 2; stage++) {
-            MantletPoint[] points = stage == 0 ? selection.turretPoints() : selection.barrelPoints();
-            for (int i = 0; i < MantletLink.POINT_COUNT; i++) {
-                MantletPoint p = points[i];
-                if (p == null) continue;
-                Vec3 w = MantletGeometry.toWorld(level, p, partialTick);
-                if (w == null) continue;
-                Vec3 n = MantletGeometry.normalToWorld(level, p, partialTick);
-                // Highlight set point as a small brass-blueprint marker oriented to its face.
-                Vec3 tx = Math.abs(n.y) < 0.9 ? n.cross(new Vec3(0, 1, 0)).normalize()
-                        : n.cross(new Vec3(1, 0, 0)).normalize();
-                Vec3 ty = n.cross(tx).normalize();
-                Vec3 off = n.scale(0.04);
-                emitSmallDiamond(level, vc, pose, w.add(off), tx, ty, n, 0.06, true);
-                emitHoloLine(level, vc, pose, w.add(off), eye, 0.78F, 0.60F, 0.30F);
-            }
-        }
+        // Completed turret ring shown dimmer than the active ring.
+        drawBlockOutlines(level, vc, pose, sel.turretPoints(), partialTick, false,
+                sel.stage() == MantletSelection.Stage.TURRET ? sel.selectedIndex() : -1);
+        drawRingLoop(level, vc, pose, sel.turretPoints(), partialTick, false);
+        drawBlockOutlines(level, vc, pose, sel.barrelPoints(), partialTick, true,
+                sel.stage() == MantletSelection.Stage.BARREL ? sel.selectedIndex() : -1);
+        drawRingLoop(level, vc, pose, sel.barrelPoints(), partialTick, true);
 
-        // Next-point reticle on the block under the crosshair, plus sight guide.
-        if (!selection.isComplete() && Minecraft.getInstance().hitResult != null
-                && Minecraft.getInstance().hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
-            Vec3 target = Minecraft.getInstance().hitResult.getLocation();
-            Vec3 tx = new Vec3(1, 0, 0);
-            Vec3 ty = new Vec3(0, 0, 1);
-            emitSmallDiamond(level, vc, pose, target, tx, ty, new Vec3(0, 1, 0), 0.08, true);
-            emitHoloLine(level, vc, pose, target, eye, 0.82F, 0.64F, 0.34F);
+        // Hovered block outline (target preview).
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            Vec3 center = Vec3.atCenterOf(hit.getBlockPos());
+            Vec3[] corners = boxCorners(center, OUTLINE_WIDTH * 0.5);
+            drawBoxEdges(vc, pose, corners, 0.55F, 0.78F, 0.95F);
         }
     }
 
-    private static void emitHoloLine(Level level, VertexConsumer vc, PoseStack.Pose pose, Vec3 a, Vec3 b,
-                                     float r, float g, float bl) {
+    private static void drawBlockOutlines(Level level, VertexConsumer vc, PoseStack.Pose pose,
+                                          List<MantletPoint> points, float partialTick,
+                                          boolean activeRing, int selectedIndex) {
+        for (int i = 0; i < points.size(); i++) {
+            MantletPoint p = points.get(i);
+            Pose3dc subPose = p.isWorld() ? null : MantletGeometry.poseFor(level, p.subLevelId(), partialTick);
+            if (!p.isWorld() && subPose == null) continue;
+            Vec3 blockCenter = Vec3.atCenterOf(BlockPos.containing(p.localPos()));
+            Vec3 worldCenter = subPose == null ? blockCenter : subPose.transformPosition(blockCenter);
+            Vec3[] corners = posedBoxCorners(subPose, worldCenter, 0.5 + OUTLINE_WIDTH * 0.5);
+            boolean selected = i == selectedIndex;
+            float cr = selected ? 1.0F : (activeRing ? 0.86F : 0.55F);
+            float cg = selected ? 0.92F : (activeRing ? 0.65F : 0.48F);
+            float cb = selected ? 0.36F : (activeRing ? 0.28F : 0.26F);
+            drawBoxEdges(vc, pose, corners, cr, cg, cb);
+
+            // Point marker at the exact custom-shifted anchor position.
+            Vec3 worldPoint = p.worldPos(subPose);
+            Vec3 n = p.normal();
+            if (subPose != null) {
+                n = subPose.transformNormal(n);
+                if (n.lengthSqr() > 1.0E-8) n = n.normalize();
+            }
+            Vec3 tx = Math.abs(n.y) < 0.9 ? n.cross(new Vec3(0, 1, 0)).normalize()
+                    : n.cross(new Vec3(1, 0, 0)).normalize();
+            Vec3 ty = n.cross(tx).normalize();
+            emitDiamond(vc, pose, worldPoint.add(n.scale(0.03)), tx, ty, n,
+                    selected ? 0.11 : 0.07, cr, cg, cb);
+        }
+    }
+
+    private static void drawRingLoop(Level level, VertexConsumer vc, PoseStack.Pose pose,
+                                     List<MantletPoint> points, float partialTick, boolean activeRing) {
+        if (points.size() < 2) return;
+        float cr = activeRing ? 0.92F : 0.55F;
+        float cg = activeRing ? 0.66F : 0.48F;
+        float cb = activeRing ? 0.26F : 0.26F;
+        for (int i = 0; i < points.size(); i++) {
+            MantletPoint a = points.get(i);
+            MantletPoint b = points.get((i + 1) % points.size());
+            Pose3dc pa = a.isWorld() ? null : MantletGeometry.poseFor(level, a.subLevelId(), partialTick);
+            Pose3dc pb = b.isWorld() ? null : MantletGeometry.poseFor(level, b.subLevelId(), partialTick);
+            if (!a.isWorld() && pa == null) continue;
+            if (!b.isWorld() && pb == null) continue;
+            emitLine(vc, pose, a.worldPos(pa), b.worldPos(pb), 0.015F, cr, cg, cb);
+        }
+    }
+
+    private static Vec3[] boxCorners(Vec3 center, double half) {
+        return new Vec3[]{
+                center.add(-half, -half, -half), center.add(half, -half, -half),
+                center.add(half, -half, half), center.add(-half, -half, half),
+                center.add(-half, half, -half), center.add(half, half, -half),
+                center.add(half, half, half), center.add(-half, half, half)
+        };
+    }
+
+    private static Vec3[] posedBoxCorners(Pose3dc subPose, Vec3 worldCenter, double half) {
+        if (subPose == null) return boxCorners(worldCenter, half);
+        Vec3[] raw = boxCorners(Vec3.ZERO, half);
+        Vec3[] out = new Vec3[8];
+        for (int i = 0; i < 8; i++) out[i] = worldCenter.add(subPose.transformNormal(raw[i]));
+        return out;
+    }
+
+    private static final int[][] BOX_EDGES = {
+            {0,1},{1,2},{2,3},{3,0}, {4,5},{5,6},{6,7},{7,4}, {0,4},{1,5},{2,6},{3,7}
+    };
+
+    private static void drawBoxEdges(VertexConsumer vc, PoseStack.Pose pose, Vec3[] c,
+                                     float cr, float cg, float cb) {
+        for (int[] e : BOX_EDGES) emitLine(vc, pose, c[e[0]], c[e[1]], OUTLINE_WIDTH, cr, cg, cb);
+    }
+
+    private static void emitLine(VertexConsumer vc, PoseStack.Pose pose, Vec3 a, Vec3 b,
+                                 double width, float cr, float cg, float cb) {
         Vec3 dir = b.subtract(a);
         double len = dir.length();
-        if (len < 1.0E-4) return;
+        if (len < 1.0E-5) return;
         dir = dir.scale(1.0 / len);
-        Vec3 side = dir.cross(new Vec3(0, 1, 0));
-        if (side.lengthSqr() < 1.0E-5) side = dir.cross(new Vec3(1, 0, 0));
-        side = side.normalize().scale(0.008);
-        Vec3 p0 = a.add(side);
-        Vec3 p1 = a.subtract(side);
-        Vec3 p2 = b.subtract(side);
-        Vec3 p3 = b.add(side);
-        emitQuad(level, vc, pose, p0, p1, p2, p3, 0.0F, 0.0F, 1.0F, (float) Math.min(len, 16.0F),
-                r, g, bl, true);
+        Vec3 ref = Math.abs(dir.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
+        Vec3 u = dir.cross(ref).normalize().scale(width * 0.5);
+        Vec3 v = dir.cross(u.normalize()).normalize().scale(width * 0.5);
+        Vec3[] ringA = {a.add(u).add(v), a.subtract(u).add(v), a.subtract(u).subtract(v), a.add(u).subtract(v)};
+        Vec3[] ringB = {b.add(u).add(v), b.subtract(u).add(v), b.subtract(u).subtract(v), b.add(u).subtract(v)};
+        for (int s = 0; s < 4; s++) {
+            int n = (s + 1) % 4;
+            emitQuad(vc, pose, ringA[s], ringA[n], ringB[n], ringB[s],
+                    0.0F, 0.0F, 1.0F, (float) Math.min(len * 2.0, 32.0F), cr, cg, cb, HOLOGRAM_LIGHT);
+        }
     }
 
-    private static void emitQuad(Level level, VertexConsumer vc, PoseStack.Pose pose,
+    private static void emitQuad(VertexConsumer vc, PoseStack.Pose pose,
                                  Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                  float u0, float v0, float u1, float v1,
-                                 float r, float g, float bl) {
-        emitQuad(level, vc, pose, a, b, c, d, u0, v0, u1, v1, r, g, bl, false);
-    }
-
-    private static void emitQuad(Level level, VertexConsumer vc, PoseStack.Pose pose,
-                                 Vec3 a, Vec3 b, Vec3 c, Vec3 d,
-                                 float u0, float v0, float u1, float v1,
-                                 float r, float g, float bl, boolean hologram) {
+                                 float r, float g, float bl, int light) {
         Vec3 normal = faceNormal(a, b, c);
-        int light = hologram ? HOLOGRAM_LIGHT : lightAt(level, a.lerp(c, 0.5));
         emitVertex(vc, pose, a, u0, v0, normal, r, g, bl, light);
         emitVertex(vc, pose, b, u1, v0, normal, r, g, bl, light);
         emitVertex(vc, pose, c, u1, v1, normal, r, g, bl, light);
         emitVertex(vc, pose, d, u0, v1, normal, r, g, bl, light);
     }
 
-    private static void emitTri(Level level, VertexConsumer vc, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c,
-                                float r, float g, float bl, boolean hologram) {
+    private static void emitTri(VertexConsumer vc, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c,
+                                float r, float g, float bl) {
         Vec3 normal = faceNormal(a, b, c);
-        int light = hologram ? HOLOGRAM_LIGHT : lightAt(level, a);
-        emitVertex(vc, pose, a, 0.0F, 0.0F, normal, r, g, bl, light);
-        emitVertex(vc, pose, b, 1.0F, 0.0F, normal, r, g, bl, light);
-        emitVertex(vc, pose, c, 0.5F, 1.0F, normal, r, g, bl, light);
+        emitVertex(vc, pose, a, 0.0F, 0.0F, normal, r, g, bl, HOLOGRAM_LIGHT);
+        emitVertex(vc, pose, b, 1.0F, 0.0F, normal, r, g, bl, HOLOGRAM_LIGHT);
+        emitVertex(vc, pose, c, 0.5F, 1.0F, normal, r, g, bl, HOLOGRAM_LIGHT);
     }
 
     private static void emitVertex(VertexConsumer vc, PoseStack.Pose pose, Vec3 p,
                                    float u, float v, Vec3 normal, float r, float g, float bl, int light) {
-        // Minecraft 1.21.1 fluent VertexConsumer: addVertex starts a vertex, setters
-        // fill its attributes and the next addVertex / buffer upload finalises it.
         vc.addVertex(pose, (float) p.x(), (float) p.y(), (float) p.z())
                 .setColor(r, g, bl, 1.0F)
                 .setUv(u, v)

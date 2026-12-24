@@ -4,12 +4,10 @@ import com.ironnest.addon.IronNested;
 import com.ironnest.addon.content.CableAnchorBlock;
 import com.ironnest.addon.content.CableAnchorBlockEntity;
 import com.ironnest.addon.content.CableAnchorRegistry;
+import com.ironnest.addon.content.mantlet.MantletGeometry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
-import dev.ryanhcode.sable.sublevel.ClientSubLevel;
-import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -19,7 +17,6 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Vec3i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -32,19 +29,18 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Renders cable bundles in world space during {@code RenderLevelStageEvent}.
+ * Renders bundled black industrial power cables in world space during AFTER_LEVEL.
  *
- * <p>The sag/inertia of the whole bundle comes from a single shared Verlet chain
- * ({@link CableBundlePhysics}); each of the up to 5 individual cores receives a
- * small offset in attachment point, length and phase so the bundle looks alive.
+ * <p>Anchor block positions live in their Sable sub-level's local grid; they are transformed
+ * into world space with that sub-level's interpolated render pose before driving the shared
+ * Verlet chain. Without this transform cables dangle through unrelated geometry.
  */
 @EventBusSubscriber(modid = IronNested.MOD_ID, value = Dist.CLIENT)
 public final class CableRenderer {
-    // RenderType expects a full resource path including "textures/" and ".png".
     private static final ResourceLocation CABLE_TEXTURE = IronNested.rl("textures/entity/power_cable.png");
     private static final RenderType CABLE_TYPE = RenderType.entityCutoutNoCull(CABLE_TEXTURE);
     private static final int MIN_LIGHT = 0x3F3F3F;
-    private static final double CORE_RADIUS = 0.032;
+    private static final double CORE_RADIUS = 0.030;
 
     private CableRenderer() {}
 
@@ -56,8 +52,7 @@ public final class CableRenderer {
 
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
         long now = System.nanoTime();
-        Camera camera = event.getCamera();
-        Vec3 camPos = camera.getPosition();
+        Vec3 camPos = event.getCamera().getPosition();
 
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
@@ -74,16 +69,11 @@ public final class CableRenderer {
             if (partner == null || !partner.isLinked()
                     || !anchor.getLinkId().equals(partner.getLinkId())) continue;
 
+            Vec3 globalA = anchorWorldPos(level, anchor, partialTick);
+            Vec3 globalB = anchorWorldPos(level, partner, partialTick);
+            if (globalA == null || globalB == null || globalA.distanceTo(globalB) > 64.0) continue;
+
             activeLinks.add(anchor.getLinkId());
-
-            Pose3dc poseA = poseAt(level, anchor.getBlockPos(), partialTick);
-            Pose3dc poseB = poseAt(level, partner.getBlockPos(), partialTick);
-            Vec3 localA = anchorPoint(anchor);
-            Vec3 localB = anchorPoint(partner);
-            Vec3 globalA = poseA == null ? localA : poseA.transformPosition(localA);
-            Vec3 globalB = poseB == null ? localB : poseB.transformPosition(localB);
-
-            // One shared physics calculation for the entire bundle.
             Vec3[] chain = CablePhysicsManager.get(anchor.getLinkId()).update(globalA, globalB, now);
             int count = Math.min(CableAnchorBlockEntity.MAX_CABLES, anchor.getCableCount());
             drawBundle(level, poseStack.last(), consumer, chain, count, anchor.getLinkId());
@@ -94,24 +84,20 @@ public final class CableRenderer {
         buffers.endBatch(CABLE_TYPE);
     }
 
-    /** Converts an anchor's block-space position into world space using Sable's render pose. */
-    private static Pose3dc poseAt(ClientLevel level, BlockPos pos, float partialTick) {
-        SubLevel subLevel = Sable.HELPER.getContaining(level, (Vec3i) pos);
-        if (subLevel instanceof ClientSubLevel clientSubLevel && !clientSubLevel.isRemoved()) {
-            return clientSubLevel.renderPose(partialTick);
-        }
-        return null;
-    }
+    /** Resolves an anchor's attachment point in world space using its Sable sub-level pose. */
+    private static Vec3 anchorWorldPos(ClientLevel level, CableAnchorBlockEntity anchor, float partialTick) {
+        UUID subLevelId = anchor.getLinkSubLevelId();
+        Pose3dc pose = subLevelId == null ? null : MantletGeometry.poseFor(level, subLevelId, partialTick);
+        if (subLevelId != null && pose == null) return null; // sub-level not loaded/removed: don't draw
 
-    private static Vec3 anchorPoint(CableAnchorBlockEntity anchor) {
         Direction facing = anchor.getBlockState().getValue(CableAnchorBlock.FACING);
-        return Vec3.atCenterOf(anchor.getBlockPos())
+        Vec3 localPos = Vec3.atCenterOf(anchor.getBlockPos())
                 .add(Vec3.atLowerCornerOf(facing.getNormal()).scale(0.42));
+        return pose == null ? localPos : pose.transformPosition(localPos);
     }
 
     private static int lightAt(ClientLevel level, Vec3 pos) {
-        int light = LevelRenderer.getLightColor(level, BlockPos.containing(pos));
-        return Math.max(light, MIN_LIGHT);
+        return Math.max(LevelRenderer.getLightColor(level, BlockPos.containing(pos)), MIN_LIGHT);
     }
 
     private static void drawBundle(ClientLevel level, PoseStack.Pose pose, VertexConsumer consumer,
@@ -130,44 +116,29 @@ public final class CableRenderer {
 
         for (int core = 0; core < count; core++) {
             double angle = (2.0 * Math.PI * core) / count + seed;
-            double radius = 0.038 + 0.008 * (core % 2);
+            double radius = 0.034 + (core % 2) * 0.006;
             Vec3 startOffset = side.scale(Math.cos(angle) * radius)
                     .add(up.scale(Math.sin(angle) * radius));
-            Vec3 endOffset = side.scale(Math.cos(angle + 0.45) * radius)
-                    .add(up.scale(Math.sin(angle + 0.45) * radius));
-
-            // Visual desynchronisation: individual length, sag and phase offsets.
-            double lengthBias = (core - center) * 0.06;
-            double phaseShift = (core - center) * 0.008;
+            Vec3 endOffset = side.scale(Math.cos(angle + 0.35) * radius)
+                    .add(up.scale(Math.sin(angle + 0.35) * radius));
+            double lengthBias = (core - center) * 0.025;
             float[] tint = coreTint(core);
 
             Vec3[] strand = new Vec3[chain.length];
             for (int i = 0; i < chain.length; i++) {
                 double t = (double) i / (chain.length - 1);
-                double shifted = Math.max(0.0, Math.min(1.0, t + phaseShift * Math.sin(Math.PI * t)));
-                Vec3 base = sampleChain(chain, shifted);
-                Vec3 attachment = startOffset.lerp(endOffset, t);
-                strand[i] = base.add(attachment).add(up.scale(lengthBias * Math.sin(Math.PI * t)));
+                strand[i] = chain[i].add(startOffset.lerp(endOffset, t))
+                        .add(up.scale(lengthBias * Math.sin(Math.PI * t)));
             }
             drawTube(level, pose, consumer, strand, tint);
         }
     }
 
-    private static Vec3 sampleChain(Vec3[] chain, double t) {
-        double index = t * (chain.length - 1);
-        int i = Math.min(chain.length - 2, (int) index);
-        return chain[i].lerp(chain[i + 1], index - i);
-    }
-
     private static float[] coreTint(int core) {
-        // Muted, weathered insulated cores matching the Create industrial palette.
-        return switch (core % 5) {
-            case 0 -> new float[]{0.78f, 0.56f, 0.38f}; // aged copper
-            case 1 -> new float[]{0.68f, 0.67f, 0.64f}; // brushed steel
-            case 2 -> new float[]{0.48f, 0.59f, 0.66f}; // slate-blue insulation
-            case 3 -> new float[]{0.68f, 0.47f, 0.41f}; // oxide-red insulation
-            default -> new float[]{0.56f, 0.63f, 0.49f}; // olive insulation
-        };
+        // Black insulated cores with only a faint charcoal/steel variation so the whole
+        // bundle reads as black industrial rubber rather than coloured wires.
+        float shade = 0.78F + (core % 3) * 0.06F;
+        return new float[]{shade, shade, shade + 0.02F};
     }
 
     private static void drawTube(ClientLevel level, PoseStack.Pose pose, VertexConsumer consumer,
@@ -189,14 +160,13 @@ public final class CableRenderer {
             Vec3[] ring1 = corners(p1, u, v);
             int light = lightAt(level, p0.lerp(p1, 0.5));
             float v0 = (float) vCoord;
-            float v1 = (float) (vCoord + segLen * 2.0);
-            vCoord += segLen * 2.0;
+            float v1 = (float) (vCoord + segLen * 3.0);
+            vCoord += segLen * 3.0;
 
             for (int side = 0; side < 4; side++) {
                 int next = (side + 1) % 4;
                 Vec3 n0 = ring0[side].subtract(p0).normalize();
                 Vec3 n1 = ring0[next].subtract(p0).normalize();
-                // Smooth radial normals give the thin tube a rounded, non-faceted shading.
                 quad(pose, consumer, ring0[side], ring0[next], ring1[next], ring1[side],
                         n0, n1, n1, n0, side / 4.0f, (side + 1) / 4.0f, v0, v1, tint, light);
             }
@@ -224,8 +194,6 @@ public final class CableRenderer {
 
     private static void vertex(PoseStack.Pose pose, VertexConsumer consumer, Vec3 pos,
                                float u, float v, Vec3 normal, float[] tint, int light) {
-        // Minecraft 1.21.1: vertices are finalised automatically on the next addVertex()
-        // or when the buffer is uploaded; endVertex() no longer exists.
         consumer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z)
                 .setUv(u, v)
                 .setColor(tint[0], tint[1], tint[2], 1.0f)
