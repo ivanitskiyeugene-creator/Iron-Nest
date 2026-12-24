@@ -1,5 +1,6 @@
 package com.ironnest.addon.client;
 
+import com.ironnest.addon.IronNested;
 import com.ironnest.addon.content.ModContent;
 import com.ironnest.addon.content.mantlet.MantletSpanPayload;
 import net.minecraft.client.Minecraft;
