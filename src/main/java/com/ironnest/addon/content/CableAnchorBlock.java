@@ -35,7 +35,7 @@ public class CableAnchorBlock extends Block implements EntityBlock {
                 .mapColor(net.minecraft.world.level.material.MapColor.METAL)
                 .strength(3.5f, 8.0f)
                 .requiresCorrectToolForDrops()
-                .sound(net.minecraft.sounds.SoundType.METAL));
+                .sound(net.minecraft.world.level.block.SoundType.METAL));
         this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
