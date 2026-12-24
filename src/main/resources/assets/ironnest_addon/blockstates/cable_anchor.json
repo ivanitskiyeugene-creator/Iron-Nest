@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "ironnest_addon:block/cable_anchor",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "ironnest_addon:block/cable_anchor",
+      "y": 270
+    },
+    "facing=south": {
+      "model": "ironnest_addon:block/cable_anchor"
+    },
+    "facing=west": {
+      "model": "ironnest_addon:block/cable_anchor",
+      "y": 90
+    }
+  }
+}

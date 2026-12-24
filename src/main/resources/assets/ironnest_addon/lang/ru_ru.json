@@ -1,0 +1,15 @@
+{
+  "block.ironnest_addon.cable_anchor": "Анкер кабеля",
+  "item.ironnest_addon.mantlet_riveter": "Клепальщик кожуха",
+  "itemGroup.ironnest_addon": "The Iron Nested",
+  "tooltip.ironnest_addon.mantlet_riveter": "ПКМ: 6 точек на амбразуре башни, затем 6 на стволе. Alt+колесо: фаска. Shift+колесо по кожуху: натяжение 1.0–2.5. ПКМ красителем: покраска, ПКМ губкой: смыть, Shift+ПКМ: снять.",
+  "chat.ironnest_addon.first_anchor": "Первый анкер выбран. Кликните ПКМ по второму анкеру в том же сабуровне Sable (или в обычном мире).",
+  "chat.ironnest_addon.selection_cancelled": "Выбор анкера отменён.",
+  "chat.ironnest_addon.must_share_sublevel": "Анкеры должны находиться в одном сабуровне Sable или в обычном мире, на расстоянии не более 48 блоков.",
+  "chat.ironnest_addon.cable_linked": "Силовой кабель протянут (%s/5 жил). Повторный ПКМ добавляет жилы, Shift+ПКМ уменьшает.",
+  "chat.ironnest_addon.bundle_count": "Пучок кабелей: %s/5 жил",
+  "chat.ironnest_addon.mantlet.turret": "Точка кожуха на башне %s/6 выбрана.",
+  "chat.ironnest_addon.mantlet.barrel": "Точка кожуха на стволе %s/6 выбрана.",
+  "chat.ironnest_addon.mantlet.complete": "Кожух орудия приклепан.",
+  "chat.ironnest_addon.mantlet.no_sublevel": "Точки кожуха должны находиться в сабуровне Sable."
+}
