@@ -127,9 +127,10 @@ public final class MantletContour {
                     seenEdges.add(ek);
                     List<Long> options = next.get(nxt);
                     if (options == null || options.isEmpty()) break;
+                    final long from = nxt;
                     cur = nxt;
                     nxt = options.size() == 1 ? options.get(0)
-                            : options.stream().max(Comparator.comparingLong(o -> turnPriority(cur, o))).orElse(options.get(0));
+                            : options.stream().max(Comparator.comparingLong(o -> turnPriority(from, o))).orElse(options.get(0));
                     if (cur == start && nxt == firstNext) break;
                 }
                 if (loop.size() >= 4 && cur == start) {

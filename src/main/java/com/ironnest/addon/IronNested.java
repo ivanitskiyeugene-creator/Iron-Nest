@@ -157,7 +157,7 @@ public class IronNested {
                 return;
             }
             if (stack.getItem() instanceof BlockItem blockItem) {
-                if (frameBe.setCopiedState(blockItem.getBlock().getDefaultState())) {
+                    if (frameBe.setCopiedState(blockItem.getBlock().defaultBlockState())) {
                     if (!player.isCreative()) stack.shrink(1);
                     level.playSound(null, pos, SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5F, 1.2F);
                     actionBar(player, "chat.ironnest_addon.mantlet.frame_inserted", ChatFormatting.GOLD);
