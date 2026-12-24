@@ -1,18 +1,15 @@
 {
   "block.ironnest_addon.cable_anchor": "Анкер кабеля",
-  "block.ironnest_addon.mantlet_frame": "Рамка кожуха",
-  "item.ironnest_addon.mantlet_riveter": "Клепальщик кожуха",
+  "block.ironnest_addon.mantlet_block": "Крепление кожуха орудия",
   "itemGroup.ironnest_addon": "The Iron Nested",
-  "tooltip.ironnest_addon.mantlet_riveter": "Выложите контур из блоков рамки кожуха вокруг амбразуры башни и ответное кольцо на стволе. ПКМ по первому контуру, затем ПКМ по второму — кожух приклепан. ПКМ по рамке с любым блоком вставляет его текстуру. Shift+колесо по кожуху: натяжение 1.0–2.5. Краситель/губка: покраска, Shift+ПКМ: снять.",
+  "tooltip.ironnest_addon.mantlet_block": "Поставьте блок прямо в ствол/башню сабуровни Sable: полотно держится между точкой башни (-FACING) и точкой ствола (+FACING) и следует за позой орудия. Shift+ПКМ: повернуть ось. Shift+колесо: размах 1–16. Краситель/губка: покраска.",
   "chat.ironnest_addon.first_anchor": "Первый анкер выбран. Кликните ПКМ по второму анкеру в том же сабуровне Sable (или в обычном мире).",
-  "chat.ironnest_addon.selection_cancelled": "Выбор рамки отменён.",
+  "chat.ironnest_addon.selection_cancelled": "Выбор анкера отменён.",
   "chat.ironnest_addon.must_share_sublevel": "Анкеры должны находиться в одном сабуровне Sable или в обычном мире, на расстоянии не более 48 блоков.",
   "chat.ironnest_addon.cable_linked": "Силовой кабель протянут (%s/5 жил). Повторный ПКМ добавляет жилы, Shift+ПКМ уменьшает.",
   "chat.ironnest_addon.bundle_count": "Пучок кабелей: %s/5 жил",
-  "chat.ironnest_addon.mantlet.need_frame": "Нажмите ПКМ по блоку рамки кожуха для выбора контура.",
-  "chat.ironnest_addon.mantlet.no_contour": "В этом сабуровне Sable не найден корректный контур из рамок кожуха.",
-  "chat.ironnest_addon.mantlet.first_ring": "Контур башни выбран (%s блоков рамки). Нажмите ПКМ по контуру ствола, чтобы приклепать.",
-  "chat.ironnest_addon.mantlet.complete": "Кожух орудия приклепан.",
-  "chat.ironnest_addon.mantlet.frame_inserted": "Текстура блока вставлена в рамку кожуха.",
-  "chat.ironnest_addon.mantlet.frame_cleared": "Текстура рамки кожуха очищена."
+  "chat.ironnest_addon.mantlet.status": "Крепление кожуха: размах %s, радиус %s.",
+  "chat.ironnest_addon.mantlet.axis": "Ось кожуха: %s",
+  "chat.ironnest_addon.mantlet.span": "Размах кожуха: %s",
+  "chat.ironnest_addon.mantlet.painted": "Полотно кожуха перекрашено."
 }

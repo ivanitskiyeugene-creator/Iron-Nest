@@ -1,0 +1,28 @@
+package com.ironnest.addon.client;
+
+import com.ironnest.addon.content.mantlet.MantletBlock;
+import com.ironnest.addon.content.mantlet.MantletSpanPayload;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.event.InputEvent;
+
+/** Shift + mouse wheel over a mantlet block resizes the turret-to-barrel span. */
+public final class MantletScrollHandler {
+
+    private MantletScrollHandler() {}
+
+    @SubscribeEvent
+    public static void onScroll(InputEvent.MouseScrollingEvent event) {
+        if (!event.isShiftDown() || event.getScrollDelta() == 0.0) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
+        if (!mc.level.getBlockState(hit.getBlockPos()).is(MantletBlock.class)) return;
+        PacketDistributor.sendToServer(new MantletSpanPayload(hit.getBlockPos(),
+                event.getScrollDelta() > 0 ? 1 : -1));
+        event.setCanceled(true);
+    }
+}

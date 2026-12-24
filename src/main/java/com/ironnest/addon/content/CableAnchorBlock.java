@@ -8,8 +8,8 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,13 +22,17 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Industrial cable anchor. Right-click two anchors in the same Sable sub-level
- * (or the ordinary world) to string a power cable bundle between them.
+ * Industrial cable anchor that mounts on walls, floors and ceilings.
+ *
+ * <p>{@link #FACING} is the outward normal of the surface the anchor is bolted to:
+ * the iron base plate sits on the {@code -FACING} side and the brass cable clamp
+ * protrudes along {@code +FACING}. Right-click two anchors in the same Sable
+ * sub-level (or the ordinary world) to string a power cable bundle between them.
  */
 public class CableAnchorBlock extends Block implements EntityBlock {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final DirectionProperty FACING = DirectionalBlock.FACING;
 
-    private static final VoxelShape SHAPE = Shapes.create(new AABB(0.22, 0.22, 0.22, 0.78, 0.78, 0.78));
+    private static final VoxelShape SHAPE = Shapes.create(new AABB(0.08, 0.08, 0.08, 0.92, 0.92, 0.92));
 
     public CableAnchorBlock() {
         super(Properties.of()
@@ -36,7 +40,7 @@ public class CableAnchorBlock extends Block implements EntityBlock {
                 .strength(3.5f, 8.0f)
                 .requiresCorrectToolForDrops()
                 .sound(net.minecraft.world.level.block.SoundType.METAL));
-        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.UP));
     }
 
     @Override
@@ -46,8 +50,7 @@ public class CableAnchorBlock extends Block implements EntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction face = context.getClickedFace();
-        return this.defaultBlockState().setValue(FACING, face.getAxis().isHorizontal() ? face : Direction.NORTH);
+        return this.defaultBlockState().setValue(FACING, context.getClickedFace());
     }
 
     @Override
