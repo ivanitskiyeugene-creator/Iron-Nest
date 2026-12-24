@@ -263,10 +263,13 @@ public final class MantletRenderer {
 
     private static void emitVertex(VertexConsumer vc, PoseStack.Pose pose, Vec3 p,
                                    float u, float v, float r, float g, float bl) {
-        vc.addVertex(pose, (float) p.x(), (float) p.y(), (float) p.z());
-        vc.setColor(r, g, bl, 1.0F);
-        vc.setUv(u, v);
-        vc.setOverlay(OverlayTexture.NO_OVERLAY);
-        vc.setLight(LIGHT);
+        // Minecraft 1.21.1 fluent VertexConsumer: addVertex starts a vertex, setters
+        // fill its attributes and the next addVertex / buffer upload finalises it.
+        vc.addVertex(pose, (float) p.x(), (float) p.y(), (float) p.z())
+                .setColor(r, g, bl, 1.0F)
+                .setUv(u, v)
+                .setNormal(pose, 0.0F, 1.0F, 0.0F)
+                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setLight(LIGHT);
     }
 }
