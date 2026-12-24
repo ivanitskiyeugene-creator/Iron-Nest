@@ -114,7 +114,7 @@ public class MantletBlockEntity extends BlockEntity {
         status(player, "chat.ironnest_addon.mantlet.painted");
     }
 
-    private void status(Player player, String key, Object... args) {
+    void status(Player player, String key, Object... args) {
         player.displayClientMessage(Component.translatable(key, args).withStyle(ChatFormatting.GRAY), true);
     }
 
