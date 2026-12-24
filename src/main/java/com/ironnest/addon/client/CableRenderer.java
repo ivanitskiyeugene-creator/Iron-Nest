@@ -40,7 +40,7 @@ public final class CableRenderer {
     private static final ResourceLocation CABLE_TEXTURE = IronNested.rl("textures/entity/power_cable.png");
     private static final RenderType CABLE_TYPE = RenderType.entityCutoutNoCull(CABLE_TEXTURE);
     private static final int MIN_LIGHT = 0x3F3F3F;
-    private static final double CORE_RADIUS = 0.030;
+    private static final double CORE_RADIUS = 0.042;
 
     private CableRenderer() {}
 
@@ -137,7 +137,7 @@ public final class CableRenderer {
     private static float[] coreTint(int core) {
         // Black insulated cores with only a faint charcoal/steel variation so the whole
         // bundle reads as black industrial rubber rather than coloured wires.
-        float shade = 0.78F + (core % 3) * 0.06F;
+        float shade = 0.92F + (core % 3) * 0.05F;
         return new float[]{shade, shade, shade + 0.02F};
     }
 

@@ -8,20 +8,21 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Client-side Verlet cloth physics for the canvas gores of a gun mantlet.
- *
- * <p>Strand count follows the link's current ring size (no fixed 6-point assumption),
- * and every world-space point is checked for null before use so unloading a Sable
- * sub-level can never crash the render thread.
+ * Client-side 10-node Verlet simulation per canvas strand, with no Sable/Rapier collision
+ * queries. Gravity gives natural sag, turret/gun steps inject inertia, barrel elevation
+ * compresses the cloth, and a 5-tick damping window absorbs Sable assembly switches so the
+ * mantlet never snaps or jerks.
  */
 public class MantletPhysics {
 
-    public static final int NODES_PER_STRAND = 9;
+    public static final int NODES_PER_STRAND = 10;
     private static final double DT = 1.0 / 60.0;
-    private static final double GRAVITY = -6.0;
-    private static final double DAMPING = 0.92;
+    private static final double GRAVITY = -7.5;
+    private static final double DAMPING = 0.94;
+    private static final double JUMP_DAMPING = 0.55;
     private static final int ITERATIONS = 6;
-    private static final double MAX_VELOCITY = 0.65;
+    private static final int JUMP_TICKS = 5;
+    private static final double JUMP_THRESHOLD = 1.5;
 
     private final Map<UUID, State> states = new HashMap<>();
 
@@ -34,6 +35,7 @@ public class MantletPhysics {
         Strand[] strands = new Strand[0];
         Vec3[] prevTurret = new Vec3[0];
         Vec3[] prevBarrel = new Vec3[0];
+        int dampingTicks;
         boolean hasPrev;
     }
 
@@ -55,34 +57,64 @@ public class MantletPhysics {
             state.prevTurret = new Vec3[count];
             state.prevBarrel = new Vec3[count];
             state.hasPrev = false;
+            state.dampingTicks = 0;
             for (int i = 0; i < count; i++) state.strands[i] = new Strand();
         }
 
-        Vec3 center = MantletGeometry.barrelCenter(level, link, partialTick);
-        Vec3 axis = MantletGeometry.barrelAxis(level, link, partialTick);
-        double radius = center == null ? 0.0
-                : MantletGeometry.barrelRadius(level, link, center, axis, partialTick) * 0.9;
-        double slack = link.slack();
+        // Detect Sable assembly / teleport jumps > 1.5 blocks and damp for 5 ticks.
+        boolean jumped = false;
+        if (state.hasPrev) {
+            for (int i = 0; i < count; i++) {
+                if (turret[i].distanceTo(state.prevTurret[i]) > JUMP_THRESHOLD
+                        || barrel[i].distanceTo(state.prevBarrel[i]) > JUMP_THRESHOLD) {
+                    jumped = true;
+                    break;
+                }
+            }
+        }
+        if (jumped) state.dampingTicks = JUMP_TICKS;
+        boolean damped = state.dampingTicks > 0;
+        if (damped) state.dampingTicks--;
 
+        double slack = link.slack();
         for (int i = 0; i < count; i++) {
             Strand strand = state.strands[i];
             Vec3 a = turret[i];
             Vec3 b = barrel[i];
             double dist = Math.max(0.35, a.distanceTo(b));
             double rest = dist * slack / (NODES_PER_STRAND - 1);
-            boolean jump = state.hasPrev && (turret[i].distanceTo(state.prevTurret[i]) > 8.0
-                    || barrel[i].distanceTo(state.prevBarrel[i]) > 8.0
-                    || dist > 64.0);
+            boolean reset = strand.pos[0] == null
+                    || (state.hasPrev && (a.distanceTo(state.prevTurret[i]) > 8.0
+                        || b.distanceTo(state.prevBarrel[i]) > 8.0));
+            if (reset) resetStrand(strand, a, b);
 
-            if (strand.pos[0] == null || jump) {
-                resetStrand(strand, a, b);
+            // Inertia from turret/gun motion; compression shortens sag when the barrel elevates.
+            Vec3 tDelta = state.hasPrev && !jumped ? a.subtract(state.prevTurret[i]) : Vec3.ZERO;
+            Vec3 bDelta = state.hasPrev && !jumped ? b.subtract(state.prevBarrel[i]) : Vec3.ZERO;
+            double compression = 0.0;
+            if (state.hasPrev) {
+                double oldDist = state.prevTurret[i].distanceTo(state.prevBarrel[i]);
+                compression = Math.max(-0.15, Math.min(0.15, (dist - oldDist) * 0.25));
+            }
+
+            if (damped || !state.hasPrev) {
+                // Smoothly follow endpoints for 5 ticks after a jump instead of snapping.
+                for (int n = 1; n < NODES_PER_STRAND - 1; n++) {
+                    double t = (double) n / (NODES_PER_STRAND - 1);
+                    Vec3 target = a.lerp(b, t).add(new Vec3(0.0, -0.10 * Math.sin(Math.PI * t), 0.0));
+                    strand.prev[n] = strand.pos[n] == null ? target : strand.pos[n].lerp(target, 1.0 - JUMP_DAMPING);
+                    strand.pos[n] = target;
+                }
             } else {
                 for (int n = 1; n < NODES_PER_STRAND - 1; n++) {
+                    double t = (double) n / (NODES_PER_STRAND - 1);
                     Vec3 pos = strand.pos[n];
                     Vec3 vel = pos.subtract(strand.prev[n]).scale(DAMPING);
-                    if (vel.length() > MAX_VELOCITY) vel = vel.normalize().scale(MAX_VELOCITY);
+                    if (vel.length() > 0.6) vel = vel.normalize().scale(0.6);
+                    Vec3 inertia = tDelta.scale(1.0 - t).add(bDelta.scale(t)).scale(0.35);
                     strand.prev[n] = pos;
-                    strand.pos[n] = pos.add(vel).add(new Vec3(0.0, GRAVITY * DT * DT, 0.0));
+                    strand.pos[n] = pos.add(vel).add(inertia)
+                            .add(new Vec3(0.0, GRAVITY * DT * DT * (1.0 - compression), 0.0));
                 }
             }
 
@@ -102,19 +134,6 @@ public class MantletPhysics {
                     if (n > 0) strand.pos[n] = p.add(shift);
                     if (n + 1 < NODES_PER_STRAND - 1) strand.pos[n + 1] = q.subtract(shift);
                 }
-                if (center != null && radius > 0.0) {
-                    for (int n = 1; n < NODES_PER_STRAND - 1; n++) {
-                        Vec3 p = strand.pos[n];
-                        Vec3 rel = p.subtract(center);
-                        double along = rel.dot(axis);
-                        Vec3 radial = rel.subtract(axis.scale(along));
-                        double r = radial.length();
-                        if (r < radius) {
-                            Vec3 outward = r > 1.0E-5 ? radial.scale(1.0 / r) : new Vec3(0, 1, 0);
-                            strand.pos[n] = center.add(axis.scale(along)).add(outward.scale(radius));
-                        }
-                    }
-                }
             }
         }
 
@@ -132,7 +151,7 @@ public class MantletPhysics {
     private static void resetStrand(Strand strand, Vec3 a, Vec3 b) {
         for (int n = 0; n < NODES_PER_STRAND; n++) {
             double t = (double) n / (NODES_PER_STRAND - 1);
-            Vec3 p = a.lerp(b, t).add(new Vec3(0.0, -0.12 * Math.sin(Math.PI * t), 0.0));
+            Vec3 p = a.lerp(b, t).add(new Vec3(0.0, -0.10 * Math.sin(Math.PI * t), 0.0));
             strand.pos[n] = p;
             strand.prev[n] = p;
         }

@@ -1,6 +1,8 @@
 package com.ironnest.addon.content;
 
 import com.ironnest.addon.IronNested;
+import com.ironnest.addon.content.mantlet.MantletFrameBlock;
+import com.ironnest.addon.content.mantlet.MantletFrameBlockEntity;
 import com.ironnest.addon.content.mantlet.MantletRiveterItem;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -40,6 +42,16 @@ public final class ModContent {
             BLOCK_ENTITIES.register("cable_anchor", () ->
                     BlockEntityType.Builder.of(CableAnchorBlockEntity::new, CABLE_ANCHOR.get()).build(null));
 
+    public static final DeferredBlock<MantletFrameBlock> MANTLET_FRAME =
+            BLOCKS.register("mantlet_frame", MantletFrameBlock::new);
+
+    public static final DeferredItem<BlockItem> MANTLET_FRAME_ITEM =
+            ITEMS.registerSimpleBlockItem(MANTLET_FRAME);
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MantletFrameBlockEntity>> MANTLET_FRAME_BE =
+            BLOCK_ENTITIES.register("mantlet_frame", () ->
+                    BlockEntityType.Builder.of(MantletFrameBlockEntity::new, MANTLET_FRAME.get()).build(null));
+
     public static final DeferredItem<MantletRiveterItem> MANTLET_RIVETER =
             ITEMS.registerItem("mantlet_riveter", properties ->
                     new MantletRiveterItem(properties.stacksTo(1)));
@@ -50,6 +62,7 @@ public final class ModContent {
                     .icon(() -> new ItemStack(MANTLET_RIVETER.get()))
                     .displayItems((params, output) -> {
                         output.accept(CABLE_ANCHOR_ITEM.get());
+                        output.accept(MANTLET_FRAME_ITEM.get());
                         output.accept(MANTLET_RIVETER.get());
                     })
                     .build());
