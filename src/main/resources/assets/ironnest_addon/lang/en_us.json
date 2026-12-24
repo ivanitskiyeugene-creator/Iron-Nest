@@ -2,14 +2,15 @@
   "block.ironnest_addon.cable_anchor": "Cable Anchor",
   "item.ironnest_addon.mantlet_riveter": "Mantlet Riveter",
   "itemGroup.ironnest_addon": "The Iron Nested",
-  "tooltip.ironnest_addon.mantlet_riveter": "RMB: pick 6 turret embrasure points, then 6 barrel points. Alt+Wheel: bevel. Shift+Wheel on mantlet: slack 1.0-2.5. Dye RMB: paint, Sponge RMB: wash, Sneak+RMB: remove.",
+  "tooltip.ironnest_addon.mantlet_riveter": "Create-style ring selection: RMB adds block points (no limit), G builds a ring around the target, Enter/F confirms ring 1 then ring 2. Alt+Wheel: shift point, Ctrl+Alt+Wheel: angle, [ ]: select point, Shift+RMB: remove last, R: reset, X or Sneak+RMB: remove mantlet. Dye/Sponge: paint/wash.",
   "chat.ironnest_addon.first_anchor": "First anchor selected. Right-click a second anchor in the same Sable sub-level (or world).",
   "chat.ironnest_addon.selection_cancelled": "Anchor selection cancelled.",
   "chat.ironnest_addon.must_share_sublevel": "Anchors must belong to the same Sable sub-level or the ordinary world, and be within 48 blocks.",
   "chat.ironnest_addon.cable_linked": "Power cable linked (%s/5 cores). Right-click again to add cores, or sneak + right-click to remove.",
   "chat.ironnest_addon.bundle_count": "Cable bundle: %s/5 cores",
-  "chat.ironnest_addon.mantlet.turret": "Mantlet turret point %s/6 selected.",
-  "chat.ironnest_addon.mantlet.barrel": "Mantlet barrel point %s/6 selected.",
+  "chat.ironnest_addon.mantlet.turret": "Mantlet turret ring point %s selected.",
+  "chat.ironnest_addon.mantlet.barrel": "Mantlet barrel ring point %s selected.",
+  "chat.ironnest_addon.mantlet.barrel_ring": "Turret ring confirmed (%s points). Now select the barrel ring and press Enter/F.",
   "chat.ironnest_addon.mantlet.complete": "Gun mantlet riveted into place.",
   "chat.ironnest_addon.mantlet.no_sublevel": "Mantlet points must be on a Sable sub-level."
 }

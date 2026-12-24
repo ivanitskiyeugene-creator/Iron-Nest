@@ -48,9 +48,9 @@ public final class MantletGeometry {
     /** Transforms an exact fractional local mantlet point into world space. */
     public static Vec3 toWorld(Level level, MantletPoint point, float partialTick) {
         if (point == null) return null;
-        if (point.isWorld()) return point.localPos();
-        Pose3dc pose = poseFor(level, point.subLevelId(), partialTick);
-        return pose == null ? null : pose.transformPosition(point.localPos());
+        Pose3dc pose = point.isWorld() ? null : poseFor(level, point.subLevelId(), partialTick);
+        if (!point.isWorld() && pose == null) return null;
+        return point.worldPos(pose);
     }
 
     /** Transforms a surface normal stored in sub-level local space into world space. */
