@@ -23,7 +23,7 @@ public class MantletData extends SavedData {
     private final Map<UUID, MantletLink> links = new LinkedHashMap<>();
 
     public static SavedData.Factory<MantletData> factory() {
-        return new SavedData.Factory<>(MantletData::new, MantletData::load);
+        return new SavedData.Factory<>(MantletData::new, MantletData::load, null);
     }
 
     public Collection<MantletLink> links() {

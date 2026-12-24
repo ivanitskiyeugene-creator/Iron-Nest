@@ -41,7 +41,7 @@ public final class ModContent {
                     BlockEntityType.Builder.of(CableAnchorBlockEntity::new, CABLE_ANCHOR.get()).build(null));
 
     public static final DeferredItem<MantletRiveterItem> MANTLET_RIVETER =
-            ITEMS.register("mantlet_riveter", properties ->
+            ITEMS.registerItem("mantlet_riveter", properties ->
                     new MantletRiveterItem(properties.stacksTo(1)));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> CREATIVE_TAB =

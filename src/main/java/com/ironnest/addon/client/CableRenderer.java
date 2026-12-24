@@ -49,7 +49,7 @@ public final class CableRenderer {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        ClientLevel level = event.getLevel();
+        ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
 
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
