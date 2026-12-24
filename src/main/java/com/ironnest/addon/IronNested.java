@@ -168,7 +168,8 @@ public class IronNested {
         }
     }
 
-    private static void actionBar(var player, String key, ChatFormatting color, Object... args) {
+    private static void actionBar(net.minecraft.world.entity.player.Player player, String key,
+                                  ChatFormatting color, Object... args) {
         player.displayClientMessage(Component.translatable(key, args).withStyle(color), true);
     }
 
