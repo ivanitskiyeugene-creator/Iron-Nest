@@ -2,12 +2,14 @@
   "parent": "minecraft:block/block",
   "textures": {
     "plate": "ironnest_addon:block/cable_anchor",
+    "brass": "ironnest_addon:block/cable_anchor_brass",
     "particle": "ironnest_addon:block/cable_anchor"
   },
   "elements": [
     {
-      "from": [4, 4, 4],
-      "to": [12, 12, 12],
+      "name": "base_plate",
+      "from": [2, 2, 2],
+      "to": [14, 14, 14],
       "faces": {
         "north": {"uv": [0, 0, 16, 16], "texture": "#plate"},
         "east": {"uv": [0, 0, 16, 16], "texture": "#plate"},
@@ -18,15 +20,81 @@
       }
     },
     {
-      "from": [6, 6, 12],
-      "to": [10, 10, 14],
+      "name": "bevel_cap",
+      "from": [3, 3, 3],
+      "to": [13, 13, 13],
       "faces": {
-        "north": {"uv": [5, 5, 11, 11], "texture": "#plate"},
-        "east": {"uv": [5, 5, 11, 11], "texture": "#plate"},
-        "south": {"uv": [5, 5, 11, 11], "texture": "#plate"},
-        "west": {"uv": [5, 5, 11, 11], "texture": "#plate"},
-        "up": {"uv": [5, 5, 11, 11], "texture": "#plate"},
-        "down": {"uv": [5, 5, 11, 11], "texture": "#plate"}
+        "north": {"uv": [1, 1, 15, 15], "texture": "#plate"},
+        "east": {"uv": [1, 1, 15, 15], "texture": "#plate"},
+        "south": {"uv": [1, 1, 15, 15], "texture": "#plate"},
+        "west": {"uv": [1, 1, 15, 15], "texture": "#plate"},
+        "up": {"uv": [1, 1, 15, 15], "texture": "#plate"},
+        "down": {"uv": [1, 1, 15, 15], "texture": "#plate"}
+      }
+    },
+    {
+      "name": "west_lug",
+      "from": [0, 6, 6],
+      "to": [3, 10, 10],
+      "faces": {
+        "north": {"uv": [4, 4, 8, 8], "texture": "#brass"},
+        "east": {"uv": [4, 4, 8, 8], "texture": "#plate"},
+        "south": {"uv": [4, 4, 8, 8], "texture": "#brass"},
+        "west": {"uv": [4, 6, 8, 10], "texture": "#brass"},
+        "up": {"uv": [4, 4, 8, 8], "texture": "#plate"},
+        "down": {"uv": [4, 4, 8, 8], "texture": "#plate"}
+      }
+    },
+    {
+      "name": "east_lug",
+      "from": [13, 6, 6],
+      "to": [16, 10, 10],
+      "faces": {
+        "north": {"uv": [8, 4, 12, 8], "texture": "#brass"},
+        "east": {"uv": [8, 6, 12, 10], "texture": "#brass"},
+        "south": {"uv": [8, 4, 12, 8], "texture": "#brass"},
+        "west": {"uv": [8, 4, 12, 8], "texture": "#plate"},
+        "up": {"uv": [8, 4, 12, 8], "texture": "#plate"},
+        "down": {"uv": [8, 4, 12, 8], "texture": "#plate"}
+      }
+    },
+    {
+      "name": "brass_clamp",
+      "from": [5, 5, 12],
+      "to": [11, 11, 15],
+      "faces": {
+        "north": {"uv": [3, 3, 13, 13], "texture": "#plate"},
+        "east": {"uv": [0, 0, 5, 8], "texture": "#brass"},
+        "south": {"uv": [0, 0, 16, 8], "texture": "#brass"},
+        "west": {"uv": [0, 0, 5, 8], "texture": "#brass"},
+        "up": {"uv": [0, 0, 16, 8], "texture": "#brass"},
+        "down": {"uv": [0, 0, 16, 8], "texture": "#brass"}
+      }
+    },
+    {
+      "name": "rivet_nw",
+      "from": [3, 11, 12],
+      "to": [5, 13, 14],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 4], "texture": "#brass"},
+        "east": {"uv": [0, 0, 4, 4], "texture": "#brass"},
+        "south": {"uv": [0, 0, 4, 4], "texture": "#brass"},
+        "west": {"uv": [0, 0, 4, 4], "texture": "#brass"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#brass"},
+        "down": {"uv": [0, 0, 4, 4], "texture": "#brass"}
+      }
+    },
+    {
+      "name": "rivet_ne",
+      "from": [11, 11, 12],
+      "to": [13, 13, 14],
+      "faces": {
+        "north": {"uv": [10, 0, 14, 4], "texture": "#brass"},
+        "east": {"uv": [10, 0, 14, 4], "texture": "#brass"},
+        "south": {"uv": [10, 0, 14, 4], "texture": "#brass"},
+        "west": {"uv": [10, 0, 14, 4], "texture": "#brass"},
+        "up": {"uv": [10, 0, 14, 4], "texture": "#brass"},
+        "down": {"uv": [10, 0, 14, 4], "texture": "#brass"}
       }
     }
   ]

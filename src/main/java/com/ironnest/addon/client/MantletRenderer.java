@@ -26,9 +26,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import java.util.List;
 
 /**
- * Draws the riveted industrial canvas mantlet and Create-style selection highlights:
- * glowing brass outlines on every selected block, dashed ring loops, per-point shift and
- * angle markers, and riveted 3D flanges on both rings.
+ * Two-sided 3D render of the Create-styled industrial canvas mantlet and brass-blueprint
+ * outlines on the selected Mantlet Frame contour.
  */
 public final class MantletRenderer {
 
@@ -59,11 +58,11 @@ public final class MantletRenderer {
 
         MultiBufferSource.BufferSource source = mc.renderBuffers().bufferSource();
         stack.pushPose();
-        stack.translate(-cam.x(), -cam.y(), -cam.z());
+        stack.translate(-cam.x, -cam.y, -cam.z);
 
         for (MantletLink link : MantletClientState.links()) {
             if (!link.isComplete()) continue;
-            renderMantlet(level, link, partialTick, stack, source);
+            renderMantlet(level, link, partialTick, cam, stack, source);
         }
 
         Player player = mc.player;
@@ -88,7 +87,7 @@ public final class MantletRenderer {
         return n.normalize();
     }
 
-    private static void renderMantlet(Level level, MantletLink link, float partialTick,
+    private static void renderMantlet(Level level, MantletLink link, float partialTick, Vec3 cam,
                                       PoseStack stack, MultiBufferSource buffers) {
         Vec3[][] strands = MantletClientState.physics().nodes(level, link, partialTick);
         if (strands == null) return;
@@ -100,16 +99,15 @@ public final class MantletRenderer {
 
         VertexConsumer canvas = buffers.getBuffer(CANVAS);
         PoseStack.Pose pose = stack.last();
-        int strandsCount = strands.length;
+        int count = strands.length;
 
-        for (int i = 0; i < strandsCount; i++) {
-            int next = (i + 1) % strandsCount;
+        for (int i = 0; i < count; i++) {
+            int next = (i + 1) % count;
             Vec3[] a = strands[i];
             Vec3[] c = strands[next];
             for (int seg = 0; seg < MantletPhysics.NODES_PER_STRAND - 1; seg++) {
                 double v0 = (double) seg / (MantletPhysics.NODES_PER_STRAND - 1);
                 double v1 = (double) (seg + 1) / (MantletPhysics.NODES_PER_STRAND - 1);
-                // Three columns per gore give a subtle taut pleat without wild folds.
                 for (int cross = 0; cross < 3; cross++) {
                     double u0 = (double) cross / 3.0;
                     double u1 = (double) (cross + 1) / 3.0;
@@ -117,31 +115,29 @@ public final class MantletRenderer {
                     Vec3 p01 = gorePoint(a[seg], c[seg], u1, seg, i);
                     Vec3 p10 = gorePoint(a[seg + 1], c[seg + 1], u0, seg + 1, i);
                     Vec3 p11 = gorePoint(a[seg + 1], c[seg + 1], u1, seg + 1, i);
-                    emitQuad(canvas, pose, p00, p01, p11, p10,
-                            (float) (i / (double) strandsCount + u0 / strandsCount), (float) v0,
-                            (float) (i / (double) strandsCount + u1 / strandsCount), (float) v1,
+                    emitQuad(canvas, pose, cam, p00, p01, p11, p10,
+                            (float) (i / (double) count + u0 / count), (float) v0,
+                            (float) (i / (double) count + u1 / count), (float) v1,
                             r, g, b, lightAt(level, p00.lerp(p11, 0.5)));
                 }
             }
         }
 
-        // Riveted flanges at every point of both rings, honouring custom offset and angle.
         VertexConsumer rivet = buffers.getBuffer(RIVET);
-        emitRingFlanges(level, rivet, pose, link.turretPoints(), partialTick);
-        emitRingFlanges(level, rivet, pose, link.barrelPoints(), partialTick);
+        emitRingFlanges(cam, rivet, pose, link.turretPoints(), partialTick);
+        emitRingFlanges(cam, rivet, pose, link.barrelPoints(), partialTick);
     }
 
-    private static void emitRingFlanges(Level level, VertexConsumer vc, PoseStack.Pose pose,
+    private static void emitRingFlanges(Vec3 cam, VertexConsumer vc, PoseStack.Pose pose,
                                         List<MantletPoint> points, float partialTick) {
         for (MantletPoint p : points) {
-            Vec3 world = MantletGeometry.toWorld(level, p, partialTick);
+            Vec3 world = MantletGeometry.toWorld(Minecraft.getInstance().level, p, partialTick);
             if (world == null) continue;
-            Vec3 normal = MantletGeometry.normalToWorld(level, p, partialTick);
-            renderFlange(vc, pose, world, normal, p.degrees());
+            Vec3 normal = MantletGeometry.normalToWorld(Minecraft.getInstance().level, p, partialTick);
+            renderFlange(cam, vc, pose, world, normal, p.degrees());
         }
     }
 
-    /** Subtle pleat between adjacent canvas strands. */
     private static Vec3 gorePoint(Vec3 left, Vec3 right, double u, int seg, int strand) {
         Vec3 mid = left.lerp(right, u);
         double bulge = Math.sin(Math.PI * u) * Math.sin(Math.PI * (seg + 0.5) / MantletPhysics.NODES_PER_STRAND);
@@ -149,10 +145,10 @@ public final class MantletRenderer {
         Vec3 radial = across.cross(new Vec3(0, 1, 0));
         if (radial.lengthSqr() < 1.0E-6) radial = across.cross(new Vec3(1, 0, 0));
         if (radial.lengthSqr() < 1.0E-6) return mid;
-        return mid.add(radial.normalize().scale(bulge * (strand % 2 == 0 ? 0.035 : -0.02)));
+        return mid.add(radial.normalize().scale(bulge * (strand % 2 == 0 ? 0.03 : -0.02)));
     }
 
-    private static void renderFlange(VertexConsumer vc, PoseStack.Pose pose, Vec3 pos,
+    private static void renderFlange(Vec3 cam, VertexConsumer vc, PoseStack.Pose pose, Vec3 pos,
                                      Vec3 worldNormal, float degrees) {
         Vec3 n = worldNormal.lengthSqr() < 1.0E-6 ? new Vec3(0, 1, 0) : worldNormal.normalize();
         Vec3 tangent = Math.abs(n.y) < 0.9 ? n.cross(new Vec3(0, 1, 0)).normalize()
@@ -161,8 +157,7 @@ public final class MantletRenderer {
 
         if (Math.abs(degrees) > 0.01F) {
             double rad = Math.toRadians(degrees);
-            double c = Math.cos(rad);
-            double s = Math.sin(rad);
+            double c = Math.cos(rad), s = Math.sin(rad);
             Vec3 tiltedN = n.scale(c).add(bitangent.scale(s)).normalize();
             bitangent = tiltedN.cross(tangent).normalize();
             n = tiltedN;
@@ -183,8 +178,10 @@ public final class MantletRenderer {
             Vec3 top1 = o1.add(n.scale(FLANGE_THICKNESS));
             Vec3 ti0 = i0.add(n.scale(FLANGE_THICKNESS * 1.4));
             Vec3 ti1 = i1.add(n.scale(FLANGE_THICKNESS * 1.4));
-            emitQuad(vc, pose, ti0, ti1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F, 0.82F, 0.64F, 0.28F, HOLOGRAM_LIGHT);
-            emitQuad(vc, pose, o0, o1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F, 0.45F, 0.36F, 0.22F, HOLOGRAM_LIGHT);
+            emitQuad(vc, pose, cam, ti0, ti1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F,
+                    0.82F, 0.64F, 0.28F, HOLOGRAM_LIGHT);
+            emitQuad(vc, pose, cam, o0, o1, top1, top0, 0.0F, 0.0F, 1.0F, 1.0F,
+                    0.45F, 0.36F, 0.22F, HOLOGRAM_LIGHT);
             Vec3 rivetPos = pos.add(tangent.scale(Math.cos((a0 + a1) * 0.5) * RING_RADIUS * 0.78))
                     .add(bitangent.scale(Math.sin((a0 + a1) * 0.5) * RING_RADIUS * 0.78))
                     .add(n.scale(FLANGE_THICKNESS * 1.5));
@@ -205,77 +202,33 @@ public final class MantletRenderer {
         emitTri(vc, pose, p3, p0, tip, cr, cg, cb);
     }
 
-    /** Draws glowing Create-style block outlines for every selected point and the ring loops. */
+    /** Brass-blueprint outlines on every frame block of the first selected contour. */
     private static void renderSelection(Level level, float partialTick,
                                         PoseStack stack, MultiBufferSource buffers) {
         MantletSelection sel = MantletClientState.selection();
-        if (sel.stage() == MantletSelection.Stage.DONE) return;
-
         VertexConsumer vc = buffers.getBuffer(PREVIEW);
         PoseStack.Pose pose = stack.last();
 
-        // Completed turret ring shown dimmer than the active ring.
-        drawBlockOutlines(level, vc, pose, sel.turretPoints(), partialTick, false,
-                sel.stage() == MantletSelection.Stage.TURRET ? sel.selectedIndex() : -1);
-        drawRingLoop(level, vc, pose, sel.turretPoints(), partialTick, false);
-        drawBlockOutlines(level, vc, pose, sel.barrelPoints(), partialTick, true,
-                sel.stage() == MantletSelection.Stage.BARREL ? sel.selectedIndex() : -1);
-        drawRingLoop(level, vc, pose, sel.barrelPoints(), partialTick, true);
-
-        // Hovered block outline (target preview).
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-            Vec3 center = Vec3.atCenterOf(hit.getBlockPos());
-            Vec3[] corners = boxCorners(center, OUTLINE_WIDTH * 0.5);
-            drawBoxEdges(vc, pose, corners, 0.55F, 0.78F, 0.95F);
-        }
-    }
-
-    private static void drawBlockOutlines(Level level, VertexConsumer vc, PoseStack.Pose pose,
-                                          List<MantletPoint> points, float partialTick,
-                                          boolean activeRing, int selectedIndex) {
-        for (int i = 0; i < points.size(); i++) {
-            MantletPoint p = points.get(i);
-            Pose3dc subPose = p.isWorld() ? null : MantletGeometry.poseFor(level, p.subLevelId(), partialTick);
-            if (!p.isWorld() && subPose == null) continue;
-            Vec3 blockCenter = Vec3.atCenterOf(BlockPos.containing(p.localPos()));
-            Vec3 worldCenter = subPose == null ? blockCenter : subPose.transformPosition(blockCenter);
-            Vec3[] corners = posedBoxCorners(subPose, worldCenter, 0.5 + OUTLINE_WIDTH * 0.5);
-            boolean selected = i == selectedIndex;
-            float cr = selected ? 1.0F : (activeRing ? 0.86F : 0.55F);
-            float cg = selected ? 0.92F : (activeRing ? 0.65F : 0.48F);
-            float cb = selected ? 0.36F : (activeRing ? 0.28F : 0.26F);
-            drawBoxEdges(vc, pose, corners, cr, cg, cb);
-
-            // Point marker at the exact custom-shifted anchor position.
-            Vec3 worldPoint = p.worldPos(subPose);
-            Vec3 n = p.normal();
-            if (subPose != null) {
-                n = subPose.transformNormal(n);
-                if (n.lengthSqr() > 1.0E-8) n = n.normalize();
+        if (!sel.isEmpty()) {
+            Pose3dc subPose = sel.turretSubLevelId() == null
+                    ? null : MantletGeometry.poseFor(level, sel.turretSubLevelId(), partialTick);
+            if (sel.turretSubLevelId() == null || subPose != null) {
+                for (BlockPos bp : sel.turretBlocks()) {
+                    Vec3 center = subPose == null ? Vec3.atCenterOf(bp)
+                            : subPose.transformPosition(Vec3.atCenterOf(bp));
+                    Vec3[] corners = posedBoxCorners(subPose, center, 0.5 + OUTLINE_WIDTH * 0.5);
+                    drawBoxEdges(vc, pose, corners, 0.95F, 0.72F, 0.30F);
+                }
             }
-            Vec3 tx = Math.abs(n.y) < 0.9 ? n.cross(new Vec3(0, 1, 0)).normalize()
-                    : n.cross(new Vec3(1, 0, 0)).normalize();
-            Vec3 ty = n.cross(tx).normalize();
-            emitDiamond(vc, pose, worldPoint.add(n.scale(0.03)), tx, ty, n,
-                    selected ? 0.11 : 0.07, cr, cg, cb);
         }
-    }
 
-    private static void drawRingLoop(Level level, VertexConsumer vc, PoseStack.Pose pose,
-                                     List<MantletPoint> points, float partialTick, boolean activeRing) {
-        if (points.size() < 2) return;
-        float cr = activeRing ? 0.92F : 0.55F;
-        float cg = activeRing ? 0.66F : 0.48F;
-        float cb = activeRing ? 0.26F : 0.26F;
-        for (int i = 0; i < points.size(); i++) {
-            MantletPoint a = points.get(i);
-            MantletPoint b = points.get((i + 1) % points.size());
-            Pose3dc pa = a.isWorld() ? null : MantletGeometry.poseFor(level, a.subLevelId(), partialTick);
-            Pose3dc pb = b.isWorld() ? null : MantletGeometry.poseFor(level, b.subLevelId(), partialTick);
-            if (!a.isWorld() && pa == null) continue;
-            if (!b.isWorld() && pb == null) continue;
-            emitLine(vc, pose, a.worldPos(pa), b.worldPos(pb), 0.015F, cr, cg, cb);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && mc.level != null && mc.level.getBlockState(hit.getBlockPos())
+                        .is(ModContent.MANTLET_FRAME.get())) {
+            Vec3[] corners = posedBoxCorners(null, Vec3.atCenterOf(hit.getBlockPos()),
+                    0.5 + OUTLINE_WIDTH * 0.5);
+            drawBoxEdges(vc, pose, corners, 0.55F, 0.78F, 0.95F);
         }
     }
 
@@ -318,16 +271,18 @@ public final class MantletRenderer {
         Vec3[] ringB = {b.add(u).add(v), b.subtract(u).add(v), b.subtract(u).subtract(v), b.add(u).subtract(v)};
         for (int s = 0; s < 4; s++) {
             int n = (s + 1) % 4;
-            emitQuad(vc, pose, ringA[s], ringA[n], ringB[n], ringB[s],
+            emitQuad(vc, pose, null, ringA[s], ringA[n], ringB[n], ringB[s],
                     0.0F, 0.0F, 1.0F, (float) Math.min(len * 2.0, 32.0F), cr, cg, cb, HOLOGRAM_LIGHT);
         }
     }
 
-    private static void emitQuad(VertexConsumer vc, PoseStack.Pose pose,
+    private static void emitQuad(VertexConsumer vc, PoseStack.Pose pose, Vec3 cam,
                                  Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                  float u0, float v0, float u1, float v1,
                                  float r, float g, float bl, int light) {
         Vec3 normal = faceNormal(a, b, c);
+        // Two-sided lighting: flip the shading normal toward the camera for back faces.
+        if (cam != null && normal.dot(cam.subtract(a.lerp(c, 0.5))) < 0.0) normal = normal.scale(-1.0);
         emitVertex(vc, pose, a, u0, v0, normal, r, g, bl, light);
         emitVertex(vc, pose, b, u1, v0, normal, r, g, bl, light);
         emitVertex(vc, pose, c, u1, v1, normal, r, g, bl, light);

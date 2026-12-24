@@ -1,0 +1,114 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "iron": "ironnest_addon:block/mantlet_frame",
+    "rivet": "ironnest_addon:block/mantlet_frame_rivet",
+    "particle": "ironnest_addon:block/mantlet_frame"
+  },
+  "elements": [
+    {
+      "name": "bottom_beam",
+      "from": [0, 0, 0],
+      "to": [16, 3, 16],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 3], "texture": "#iron"},
+        "east": {"uv": [0, 0, 16, 3], "texture": "#iron"},
+        "south": {"uv": [0, 0, 16, 3], "texture": "#iron"},
+        "west": {"uv": [0, 0, 16, 3], "texture": "#iron"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#iron"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#iron"}
+      }
+    },
+    {
+      "name": "top_beam",
+      "from": [0, 13, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": {"uv": [0, 13, 16, 16], "texture": "#iron"},
+        "east": {"uv": [0, 13, 16, 16], "texture": "#iron"},
+        "south": {"uv": [0, 13, 16, 16], "texture": "#iron"},
+        "west": {"uv": [0, 13, 16, 16], "texture": "#iron"},
+        "up": {"uv": [0, 0, 16, 16], "texture": "#iron"},
+        "down": {"uv": [0, 0, 16, 16], "texture": "#iron"}
+      }
+    },
+    {
+      "name": "west_beam",
+      "from": [0, 3, 0],
+      "to": [3, 13, 16],
+      "faces": {
+        "north": {"uv": [0, 3, 3, 13], "texture": "#iron"},
+        "east": {"uv": [0, 3, 16, 13], "texture": "#iron"},
+        "south": {"uv": [0, 3, 3, 13], "texture": "#iron"},
+        "west": {"uv": [0, 3, 16, 13], "texture": "#iron"},
+        "up": {"uv": [0, 0, 3, 16], "texture": "#iron"},
+        "down": {"uv": [0, 0, 3, 16], "texture": "#iron"}
+      }
+    },
+    {
+      "name": "east_beam",
+      "from": [13, 3, 0],
+      "to": [16, 13, 16],
+      "faces": {
+        "north": {"uv": [13, 3, 16, 13], "texture": "#iron"},
+        "east": {"uv": [0, 3, 16, 13], "texture": "#iron"},
+        "south": {"uv": [13, 3, 16, 13], "texture": "#iron"},
+        "west": {"uv": [0, 3, 16, 13], "texture": "#iron"},
+        "up": {"uv": [13, 0, 16, 16], "texture": "#iron"},
+        "down": {"uv": [13, 0, 16, 16], "texture": "#iron"}
+      }
+    },
+    {
+      "name": "bolt_nw",
+      "from": [1, 1, 14],
+      "to": [4, 4, 16],
+      "faces": {
+        "north": {"uv": [0, 0, 4, 4], "texture": "#rivet"},
+        "east": {"uv": [0, 0, 4, 4], "texture": "#rivet"},
+        "south": {"uv": [0, 0, 4, 4], "texture": "#rivet"},
+        "west": {"uv": [0, 0, 4, 4], "texture": "#rivet"},
+        "up": {"uv": [0, 0, 4, 4], "texture": "#rivet"},
+        "down": {"uv": [0, 0, 4, 4], "texture": "#rivet"}
+      }
+    },
+    {
+      "name": "bolt_ne",
+      "from": [12, 1, 14],
+      "to": [15, 4, 16],
+      "faces": {
+        "north": {"uv": [12, 0, 16, 4], "texture": "#rivet"},
+        "east": {"uv": [12, 0, 16, 4], "texture": "#rivet"},
+        "south": {"uv": [12, 0, 16, 4], "texture": "#rivet"},
+        "west": {"uv": [12, 0, 16, 4], "texture": "#rivet"},
+        "up": {"uv": [12, 0, 16, 4], "texture": "#rivet"},
+        "down": {"uv": [12, 0, 16, 4], "texture": "#rivet"}
+      }
+    },
+    {
+      "name": "bolt_sw",
+      "from": [1, 12, 14],
+      "to": [4, 15, 16],
+      "faces": {
+        "north": {"uv": [0, 12, 4, 16], "texture": "#rivet"},
+        "east": {"uv": [0, 12, 4, 16], "texture": "#rivet"},
+        "south": {"uv": [0, 12, 4, 16], "texture": "#rivet"},
+        "west": {"uv": [0, 12, 4, 16], "texture": "#rivet"},
+        "up": {"uv": [0, 12, 4, 16], "texture": "#rivet"},
+        "down": {"uv": [0, 12, 4, 16], "texture": "#rivet"}
+      }
+    },
+    {
+      "name": "bolt_se",
+      "from": [12, 12, 14],
+      "to": [15, 15, 16],
+      "faces": {
+        "north": {"uv": [12, 12, 16, 16], "texture": "#rivet"},
+        "east": {"uv": [12, 12, 16, 16], "texture": "#rivet"},
+        "south": {"uv": [12, 12, 16, 16], "texture": "#rivet"},
+        "west": {"uv": [12, 12, 16, 16], "texture": "#rivet"},
+        "up": {"uv": [12, 12, 16, 16], "texture": "#rivet"},
+        "down": {"uv": [12, 12, 16, 16], "texture": "#rivet"}
+      }
+    }
+  ]
+}
