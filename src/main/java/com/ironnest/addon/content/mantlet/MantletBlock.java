@@ -53,6 +53,17 @@ public class MantletBlock extends Block implements EntityBlock {
     }
 
     @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state,
+                            net.minecraft.world.entity.LivingEntity placer, net.minecraft.world.item.ItemStack stack) {
+        if (!level.isClientSide && placer instanceof net.minecraft.world.entity.player.Player player
+                && level.getBlockEntity(pos) instanceof MantletBlockEntity be) {
+            be.status(player, "chat.ironnest_addon.mantlet.placed",
+                    state.getValue(FACING).getOpposite().getName(),
+                    state.getValue(FACING).getName());
+        }
+    }
+
+    @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
