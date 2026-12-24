@@ -49,7 +49,7 @@ public final class CableRenderer {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        ClientLevel level = event.getLevel();
+        ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
 
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
@@ -203,13 +203,13 @@ public final class CableRenderer {
 
     private static void vertex(PoseStack.Pose pose, VertexConsumer consumer, Vec3 pos,
                                float u, float v, Vec3 normal, float[] tint) {
+        // Minecraft 1.21.1: vertices are finalised automatically on the next addVertex()
+        // or when the buffer is uploaded; endVertex() no longer exists.
         consumer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z)
                 .setUv(u, v)
-                .setUv1(0, 0)
                 .setColor(tint[0], tint[1], tint[2], 1.0f)
                 .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z)
-                .setLight(FULL_LIGHT)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
-                .endVertex();
+                .setLight(FULL_LIGHT);
     }
 }

@@ -75,7 +75,8 @@ public class MantletRiveterItem extends Item {
                 : subLevel.lastPose();
         if (pose == null) return InteractionResult.FAIL;
         Vec3 localPos = pose.transformPositionInverse(click);
-        Vec3 localNormal = pose.transformNormalInverse(context.getHitResult().getDirection().step()).normalize();
+        Vec3 localNormal = pose.transformNormalInverse(
+                Vec3.atLowerCornerOf(context.getHitResult().getDirection().getNormal())).normalize();
 
         MantletSelection selection = MantletSelection.get(player);
         boolean complete = selection.addPoint(player, subLevel.getUniqueId(), localPos, localNormal);
