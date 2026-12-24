@@ -1,19 +1,29 @@
 {
   "variants": {
+    "facing=up": {
+      "model": "ironnest_addon:block/cable_anchor"
+    },
+    "facing=down": {
+      "model": "ironnest_addon:block/cable_anchor",
+      "x": 180
+    },
+    "facing=south": {
+      "model": "ironnest_addon:block/cable_anchor",
+      "x": 90
+    },
     "facing=north": {
       "model": "ironnest_addon:block/cable_anchor",
-      "y": 180
+      "x": 270
     },
     "facing=east": {
       "model": "ironnest_addon:block/cable_anchor",
-      "y": 270
-    },
-    "facing=south": {
-      "model": "ironnest_addon:block/cable_anchor"
+      "x": 90,
+      "y": 90
     },
     "facing=west": {
       "model": "ironnest_addon:block/cable_anchor",
-      "y": 90
+      "x": 90,
+      "y": 270
     }
   }
 }

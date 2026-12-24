@@ -1,6 +1,8 @@
 package com.ironnest.addon.content;
 
 import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
@@ -33,10 +35,24 @@ public final class CableAnchorRegistry {
         return clientSide ? CLIENT : SERVER;
     }
 
+    /** Sub-level id owning {@code pos}, or {@code null} for the ordinary world. */
     public static UUID subLevelIdAt(Level level, BlockPos pos) {
         if (level == null) return null;
-        SubLevel subLevel = Sable.HELPER.getContaining(level, (Vec3i) pos);
-        return subLevel == null || subLevel.isRemoved() ? null : subLevel.getUniqueId();
+        SubLevel containing = level.isClientSide
+                ? Sable.HELPER.getContainingClient((Vec3i) pos)
+                : Sable.HELPER.getContaining(level, (Vec3i) pos);
+        return containing == null || containing.isRemoved() ? null : containing.getUniqueId();
+    }
+
+    /**
+     * Interpolated client pose of the Sable sub-level owning {@code be}, or null in the world.
+     * Works for both assembled and disassembled sub-levels via Sable's companion API.
+     */
+    public static Pose3dc clientPoseAt(CableAnchorBlockEntity be, float partialTick) {
+        Level level = be.getLevel();
+        if (level == null) return null;
+        ClientSubLevel sub = Sable.HELPER.getContainingClient((Vec3i) be.getBlockPos());
+        return sub == null || sub.isRemoved() ? null : sub.renderPose(partialTick);
     }
 
     public static AnchorKey keyOf(CableAnchorBlockEntity be) {

@@ -4,7 +4,6 @@ import com.ironnest.addon.IronNested;
 import com.ironnest.addon.content.CableAnchorBlock;
 import com.ironnest.addon.content.CableAnchorBlockEntity;
 import com.ironnest.addon.content.CableAnchorRegistry;
-import com.ironnest.addon.content.mantlet.MantletGeometry;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
@@ -40,7 +39,7 @@ public final class CableRenderer {
     private static final ResourceLocation CABLE_TEXTURE = IronNested.rl("textures/entity/power_cable.png");
     private static final RenderType CABLE_TYPE = RenderType.entityCutoutNoCull(CABLE_TEXTURE);
     private static final int MIN_LIGHT = 0x3F3F3F;
-    private static final double CORE_RADIUS = 0.042;
+    private static final double CORE_RADIUS = 0.062;
 
     private CableRenderer() {}
 
@@ -84,16 +83,16 @@ public final class CableRenderer {
         buffers.endBatch(CABLE_TYPE);
     }
 
-    /** Resolves an anchor's attachment point in world space using its Sable sub-level pose. */
+    /** Resolves an anchor's brass clamp in world space using its Sable sub-level render pose. */
     private static Vec3 anchorWorldPos(ClientLevel level, CableAnchorBlockEntity anchor, float partialTick) {
-        UUID subLevelId = anchor.getLinkSubLevelId();
-        Pose3dc pose = subLevelId == null ? null : MantletGeometry.poseFor(level, subLevelId, partialTick);
-        if (subLevelId != null && pose == null) return null; // sub-level not loaded/removed: don't draw
+        BlockPos localPos = anchor.getBlockPos();
+        Pose3dc pose = CableAnchorRegistry.clientPoseAt(anchor, partialTick);
+        if (anchor.getLinkSubLevelId() != null && pose == null) return null;
 
         Direction facing = anchor.getBlockState().getValue(CableAnchorBlock.FACING);
-        Vec3 localPos = Vec3.atCenterOf(anchor.getBlockPos())
+        Vec3 clamp = Vec3.atCenterOf(localPos)
                 .add(Vec3.atLowerCornerOf(facing.getNormal()).scale(0.42));
-        return pose == null ? localPos : pose.transformPosition(localPos);
+        return pose == null ? clamp : pose.transformPosition(clamp);
     }
 
     private static int lightAt(ClientLevel level, Vec3 pos) {
@@ -116,7 +115,7 @@ public final class CableRenderer {
 
         for (int core = 0; core < count; core++) {
             double angle = (2.0 * Math.PI * core) / count + seed;
-            double radius = 0.034 + (core % 2) * 0.006;
+            double radius = 0.046 + (core % 2) * 0.008;
             Vec3 startOffset = side.scale(Math.cos(angle) * radius)
                     .add(up.scale(Math.sin(angle) * radius));
             Vec3 endOffset = side.scale(Math.cos(angle + 0.35) * radius)

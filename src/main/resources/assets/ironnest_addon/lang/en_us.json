@@ -1,18 +1,15 @@
 {
   "block.ironnest_addon.cable_anchor": "Cable Anchor",
-  "block.ironnest_addon.mantlet_frame": "Mantlet Frame",
-  "item.ironnest_addon.mantlet_riveter": "Mantlet Riveter",
+  "block.ironnest_addon.mantlet_block": "Gun Mantlet Mount",
   "itemGroup.ironnest_addon": "The Iron Nested",
-  "tooltip.ironnest_addon.mantlet_riveter": "Build a Mantlet Frame loop around the turret embrasure and another around the barrel. RMB first loop, RMB second loop to rivet the canvas mantlet. Right-click a frame with any block to copy its texture. Shift+Wheel on a mantlet: slack 1.0-2.5. Dye/Sponge: paint/wash, Sneak+RMB: remove.",
+  "tooltip.ironnest_addon.mantlet_block": "Place directly in the barrel/turret Sable sub-level. The canvas is held between the turret (-FACING) and barrel (+FACING) points and follows the gun pose. Sneak+RMB: rotate axis. Shift+Wheel: span 1-16. Dye/Sponge: paint/wash.",
   "chat.ironnest_addon.first_anchor": "First anchor selected. Right-click a second anchor in the same Sable sub-level (or world).",
-  "chat.ironnest_addon.selection_cancelled": "Frame selection cancelled.",
+  "chat.ironnest_addon.selection_cancelled": "Anchor selection cancelled.",
   "chat.ironnest_addon.must_share_sublevel": "Anchors must belong to the same Sable sub-level or the ordinary world, and be within 48 blocks.",
   "chat.ironnest_addon.cable_linked": "Power cable linked (%s/5 cores). Right-click again to add cores, or sneak + right-click to remove.",
   "chat.ironnest_addon.bundle_count": "Cable bundle: %s/5 cores",
-  "chat.ironnest_addon.mantlet.need_frame": "Right-click a Mantlet Frame block to select a contour.",
-  "chat.ironnest_addon.mantlet.no_contour": "No valid Mantlet Frame contour found in this Sable sub-level.",
-  "chat.ironnest_addon.mantlet.first_ring": "Turret contour selected (%s frame blocks). Right-click the barrel contour to rivet.",
-  "chat.ironnest_addon.mantlet.complete": "Gun mantlet riveted into place.",
-  "chat.ironnest_addon.mantlet.frame_inserted": "Block texture inserted into Mantlet Frame.",
-  "chat.ironnest_addon.mantlet.frame_cleared": "Mantlet Frame texture cleared."
+  "chat.ironnest_addon.mantlet.status": "Mantlet mount: span %s, radius %s.",
+  "chat.ironnest_addon.mantlet.axis": "Mantlet axis: %s",
+  "chat.ironnest_addon.mantlet.span": "Mantlet span: %s",
+  "chat.ironnest_addon.mantlet.painted": "Mantlet canvas repainted."
 }

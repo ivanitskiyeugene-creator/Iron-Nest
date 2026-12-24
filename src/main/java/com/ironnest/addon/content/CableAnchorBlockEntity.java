@@ -183,7 +183,7 @@ public class CableAnchorBlockEntity extends BlockEntity {
     }
 
     private static void message(Player player, String key, Object... args) {
-        player.displayClientMessage(Component.translatable(key, args), false);
+        player.displayClientMessage(Component.translatable(key, args), true);
     }
 
     private void feedback() {
