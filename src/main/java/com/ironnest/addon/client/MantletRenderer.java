@@ -106,9 +106,10 @@ public final class MantletRenderer {
             Vec3 pA1 = ringPoint(a, u, v, t1, radiusA);
             Vec3 pB0 = ringPoint(b, u, v, t0, radiusB);
             Vec3 pB1 = ringPoint(b, u, v, t1, radiusB);
-            float u0 = (float) i / GORES;
-            float u1 = (float) (i + 1) / GORES;
-            emitQuad(canvas, pose, cam, pA0, pA1, pB1, pB0, u0, 0.0F, u1, 1.0F, r, g, bl, light);
+            // Tile the 16x16 cut limestone texture at Create's ~16 px/block texel density.
+            float u0 = 3.0F * i / GORES;
+            float u1 = 3.0F * (i + 1) / GORES;
+            emitQuad(canvas, pose, cam, pA0, pA1, pB1, pB0, u0, 0.0F, u1, 4.0F, r, g, bl, light);
 
             // Riveted iron collars at both ends of the sleeve.
             Vec3 fA0 = ringPoint(a, u, v, t0, radiusA * 1.08);

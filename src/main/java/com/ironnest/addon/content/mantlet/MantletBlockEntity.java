@@ -31,7 +31,8 @@ public class MantletBlockEntity extends BlockEntity {
     /** Default distance from the block to the turret (along -FACING) and to the barrel (+FACING). */
     public static final double DEFAULT_SPAN = 2.5;
     public static final double DEFAULT_RADIUS = 1.15;
-    public static final int DEFAULT_COLOR = 0x2A2C2E;
+    /** White keeps Create's cut limestone canvas texture at its true colours; dyes tint it. */
+    public static final int DEFAULT_COLOR = 0xFFFFFF;
     public static final double MIN_SPAN = 0.5;
     public static final double MAX_SPAN = 8.0;
 
