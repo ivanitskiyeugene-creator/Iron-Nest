@@ -3,6 +3,7 @@ package com.ironnest.addon.content.mantlet;
 import com.ironnest.addon.IronNested;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -85,8 +86,8 @@ public class MantletRiveterItem extends Item {
         if (complete) {
             MantletLink link = selection.buildLink();
             selection.reset();
-            if (link != null) {
-                MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            if (link != null && !level.isClientSide() && level instanceof ServerLevel serverLevel) {
+                MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
                 data.put(link);
                 MantletPayloads.syncLevel(level);
             }
@@ -95,21 +96,24 @@ public class MantletRiveterItem extends Item {
     }
 
     private static MantletLink nearestLink(Level level, Vec3 click) {
-        MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
-        MantletLink best = null;
-        double bestDist = 4.0;
-        for (MantletLink link : data.links()) {
-            for (MantletPoint p : link.turretPoints()) {
-                Vec3 world = MantletGeometry.toWorld(level, p, 1.0F);
-                if (world == null) continue;
-                double d = world.distanceTo(click);
-                if (d < bestDist) {
-                    bestDist = d;
-                    best = link;
+        if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            MantletLink best = null;
+            double bestDist = 4.0;
+            for (MantletLink link : data.links()) {
+                for (MantletPoint p : link.turretPoints()) {
+                    Vec3 world = MantletGeometry.toWorld(level, p, 1.0F);
+                    if (world == null) continue;
+                    double d = world.distanceTo(click);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        best = link;
+                    }
                 }
             }
+            return best;
         }
-        return best;
+        return null;
     }
 
     private InteractionResult paintNearest(Level level, Player player, Vec3 click, int color) {
@@ -119,12 +123,14 @@ public class MantletRiveterItem extends Item {
     /** Paints the nearest mounted mantlet with a vanilla dye colour, or restores the canvas. */
     public static InteractionResult paintAt(Level level, Vec3 click, int color) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        MantletLink link = nearestLink(level, click);
-        if (link == null) return InteractionResult.PASS;
-        link.setColor(color);
-        MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
-        data.setDirty();
-        MantletPayloads.syncLevel(level);
+        if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            MantletLink link = nearestLink(level, click);
+            if (link == null) return InteractionResult.PASS;
+            link.setColor(color);
+            MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            data.setDirty();
+            MantletPayloads.syncLevel(level);
+        }
         return InteractionResult.SUCCESS;
     }
 
@@ -135,10 +141,12 @@ public class MantletRiveterItem extends Item {
     /** Removes the mantlet nearest to {@code click}. */
     public static InteractionResult removeAt(Level level, Vec3 click) {
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        MantletLink link = nearestLink(level, click);
-        if (link == null) return InteractionResult.PASS;
-        MantletData data = level.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
-        if (data.remove(link.getId())) MantletPayloads.syncLevel(level);
+        if (!level.isClientSide() && level instanceof ServerLevel serverLevel) {
+            MantletLink link = nearestLink(level, click);
+            if (link == null) return InteractionResult.PASS;
+            MantletData data = serverLevel.getDataStorage().computeIfAbsent(MantletData.factory(), MantletData.NAME);
+            if (data.remove(link.getId())) MantletPayloads.syncLevel(level);
+        }
         return InteractionResult.SUCCESS;
     }
 
