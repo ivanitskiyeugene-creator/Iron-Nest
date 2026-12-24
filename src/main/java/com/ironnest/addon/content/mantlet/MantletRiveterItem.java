@@ -61,10 +61,9 @@ public class MantletRiveterItem extends Item {
         }
         if (!held.is(this)) return InteractionResult.PASS;
 
-        // Resolve the containing Sable sub-level from the clicked block position,
-        // then store the exact fractional click location in that sub-level's local space.
-        SubLevel subLevel = Sable.HELPER.getContaining(level, (net.minecraft.core.Position) new net.minecraft.core.Vec3i(
-                (int) Math.floor(click.x()), (int) Math.floor(click.y()), (int) Math.floor(click.z())));
+        // Resolve the containing Sable sub-level from the exact fractional click position.
+        // Vec3 implements Position; Vec3i does not (casting it caused a ClassCastException).
+        SubLevel subLevel = Sable.HELPER.getContaining(level, (net.minecraft.core.Position) click);
         if (subLevel == null || subLevel.isRemoved()) {
             player.displayClientMessage(Component.translatable("chat.ironnest_addon.mantlet.no_sublevel")
                     .withStyle(ChatFormatting.RED), false);

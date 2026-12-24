@@ -13,6 +13,7 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -39,10 +40,11 @@ import java.util.UUID;
  */
 @EventBusSubscriber(modid = IronNested.MOD_ID, value = Dist.CLIENT)
 public final class CableRenderer {
-    private static final ResourceLocation CABLE_TEXTURE = IronNested.rl("entity/power_cable");
+    // RenderType expects a full resource path including "textures/" and ".png".
+    private static final ResourceLocation CABLE_TEXTURE = IronNested.rl("textures/entity/power_cable.png");
     private static final RenderType CABLE_TYPE = RenderType.entityCutoutNoCull(CABLE_TEXTURE);
-    private static final int FULL_LIGHT = 0xF000F0;
-    private static final double CORE_RADIUS = 0.026;
+    private static final int MIN_LIGHT = 0x3F3F3F;
+    private static final double CORE_RADIUS = 0.032;
 
     private CableRenderer() {}
 
@@ -84,7 +86,7 @@ public final class CableRenderer {
             // One shared physics calculation for the entire bundle.
             Vec3[] chain = CablePhysicsManager.get(anchor.getLinkId()).update(globalA, globalB, now);
             int count = Math.min(CableAnchorBlockEntity.MAX_CABLES, anchor.getCableCount());
-            drawBundle(poseStack.last(), consumer, chain, count, anchor.getLinkId());
+            drawBundle(level, poseStack.last(), consumer, chain, count, anchor.getLinkId());
         }
 
         poseStack.popPose();
@@ -107,7 +109,12 @@ public final class CableRenderer {
                 .add(Vec3.atLowerCornerOf(facing.getNormal()).scale(0.42));
     }
 
-    private static void drawBundle(PoseStack.Pose pose, VertexConsumer consumer,
+    private static int lightAt(ClientLevel level, Vec3 pos) {
+        int light = LevelRenderer.getLightColor(level, BlockPos.containing(pos));
+        return Math.max(light, MIN_LIGHT);
+    }
+
+    private static void drawBundle(ClientLevel level, PoseStack.Pose pose, VertexConsumer consumer,
                                    Vec3[] chain, int count, UUID linkId) {
         if (count <= 0 || chain.length < 2) return;
 
@@ -142,7 +149,7 @@ public final class CableRenderer {
                 Vec3 attachment = startOffset.lerp(endOffset, t);
                 strand[i] = base.add(attachment).add(up.scale(lengthBias * Math.sin(Math.PI * t)));
             }
-            drawTube(pose, consumer, strand, tint);
+            drawTube(level, pose, consumer, strand, tint);
         }
     }
 
@@ -153,22 +160,26 @@ public final class CableRenderer {
     }
 
     private static float[] coreTint(int core) {
+        // Muted, weathered insulated cores matching the Create industrial palette.
         return switch (core % 5) {
-            case 0 -> new float[]{0.88f, 0.56f, 0.30f}; // copper
-            case 1 -> new float[]{0.64f, 0.68f, 0.72f}; // steel
-            case 2 -> new float[]{0.42f, 0.62f, 0.78f}; // blue insulated
-            case 3 -> new float[]{0.72f, 0.42f, 0.38f}; // red insulated
-            default -> new float[]{0.55f, 0.72f, 0.50f}; // green insulated
+            case 0 -> new float[]{0.78f, 0.56f, 0.38f}; // aged copper
+            case 1 -> new float[]{0.68f, 0.67f, 0.64f}; // brushed steel
+            case 2 -> new float[]{0.48f, 0.59f, 0.66f}; // slate-blue insulation
+            case 3 -> new float[]{0.68f, 0.47f, 0.41f}; // oxide-red insulation
+            default -> new float[]{0.56f, 0.63f, 0.49f}; // olive insulation
         };
     }
 
-    private static void drawTube(PoseStack.Pose pose, VertexConsumer consumer, Vec3[] points, float[] tint) {
+    private static void drawTube(ClientLevel level, PoseStack.Pose pose, VertexConsumer consumer,
+                                 Vec3[] points, float[] tint) {
+        double vCoord = 0.0;
         for (int i = 0; i < points.length - 1; i++) {
             Vec3 p0 = points[i];
             Vec3 p1 = points[i + 1];
             Vec3 tangent = p1.subtract(p0);
-            if (tangent.lengthSqr() < 1e-8) continue;
-            tangent = tangent.normalize();
+            double segLen = tangent.length();
+            if (segLen < 1e-8) continue;
+            tangent = tangent.scale(1.0 / segLen);
 
             Vec3 upRef = Math.abs(tangent.y) < 0.9 ? new Vec3(0.0, 1.0, 0.0) : new Vec3(1.0, 0.0, 0.0);
             Vec3 u = tangent.cross(upRef).normalize().scale(CORE_RADIUS);
@@ -176,10 +187,18 @@ public final class CableRenderer {
 
             Vec3[] ring0 = corners(p0, u, v);
             Vec3[] ring1 = corners(p1, u, v);
+            int light = lightAt(level, p0.lerp(p1, 0.5));
+            float v0 = (float) vCoord;
+            float v1 = (float) (vCoord + segLen * 2.0);
+            vCoord += segLen * 2.0;
+
             for (int side = 0; side < 4; side++) {
                 int next = (side + 1) % 4;
-                Vec3 normal = ring0[side].subtract(p0).add(ring0[next].subtract(p0)).normalize();
-                quad(pose, consumer, ring0[side], ring0[next], ring1[next], ring1[side], normal, tint);
+                Vec3 n0 = ring0[side].subtract(p0).normalize();
+                Vec3 n1 = ring0[next].subtract(p0).normalize();
+                // Smooth radial normals give the thin tube a rounded, non-faceted shading.
+                quad(pose, consumer, ring0[side], ring0[next], ring1[next], ring1[side],
+                        n0, n1, n1, n0, side / 4.0f, (side + 1) / 4.0f, v0, v1, tint, light);
             }
         }
     }
@@ -194,15 +213,17 @@ public final class CableRenderer {
     }
 
     private static void quad(PoseStack.Pose pose, VertexConsumer consumer,
-                             Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 normal, float[] tint) {
-        vertex(pose, consumer, a, 0.0f, 0.0f, normal, tint);
-        vertex(pose, consumer, b, 1.0f, 0.0f, normal, tint);
-        vertex(pose, consumer, c, 1.0f, 1.0f, normal, tint);
-        vertex(pose, consumer, d, 0.0f, 1.0f, normal, tint);
+                             Vec3 a, Vec3 b, Vec3 c, Vec3 d,
+                             Vec3 na, Vec3 nb, Vec3 nc, Vec3 nd,
+                             float u0, float u1, float v0, float v1, float[] tint, int light) {
+        vertex(pose, consumer, a, u0, v0, na, tint, light);
+        vertex(pose, consumer, b, u1, v0, nb, tint, light);
+        vertex(pose, consumer, c, u1, v1, nc, tint, light);
+        vertex(pose, consumer, d, u0, v1, nd, tint, light);
     }
 
     private static void vertex(PoseStack.Pose pose, VertexConsumer consumer, Vec3 pos,
-                               float u, float v, Vec3 normal, float[] tint) {
+                               float u, float v, Vec3 normal, float[] tint, int light) {
         // Minecraft 1.21.1: vertices are finalised automatically on the next addVertex()
         // or when the buffer is uploaded; endVertex() no longer exists.
         consumer.addVertex(pose, (float) pos.x, (float) pos.y, (float) pos.z)
@@ -210,6 +231,6 @@ public final class CableRenderer {
                 .setColor(tint[0], tint[1], tint[2], 1.0f)
                 .setNormal(pose, (float) normal.x, (float) normal.y, (float) normal.z)
                 .setOverlay(OverlayTexture.NO_OVERLAY)
-                .setLight(FULL_LIGHT);
+                .setLight(light);
     }
 }
