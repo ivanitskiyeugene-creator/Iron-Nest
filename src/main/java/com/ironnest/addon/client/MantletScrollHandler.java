@@ -1,6 +1,6 @@
 package com.ironnest.addon.client;
 
-import com.ironnest.addon.content.mantlet.MantletBlock;
+import com.ironnest.addon.content.ModContent;
 import com.ironnest.addon.content.mantlet.MantletSpanPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.BlockHitResult;
@@ -16,13 +16,14 @@ public final class MantletScrollHandler {
 
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (!event.isShiftDown() || event.getScrollDelta() == 0.0) return;
+        if (event.getScrollDeltaY() == 0.0) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
-        if (!mc.level.getBlockState(hit.getBlockPos()).is(MantletBlock.class)) return;
+        if (!mc.player.isShiftKeyDown() || !(mc.hitResult instanceof BlockHitResult hit)
+                || hit.getType() != HitResult.Type.BLOCK) return;
+        if (!mc.level.getBlockState(hit.getBlockPos()).is(ModContent.MANTLET_BLOCK.get())) return;
         PacketDistributor.sendToServer(new MantletSpanPayload(hit.getBlockPos(),
-                event.getScrollDelta() > 0 ? 1 : -1));
+                event.getScrollDeltaY() > 0 ? 1 : -1));
         event.setCanceled(true);
     }
 }

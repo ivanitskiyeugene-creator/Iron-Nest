@@ -7,7 +7,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -29,8 +28,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * render pose every frame, so the canvas follows turret traverse, barrel elevation and the
  * frequent disassembly/reassembly of the physical gun without any contour blocks or physics.
  */
-public class MantletBlock extends DirectionalBlock implements EntityBlock {
-    public static final DirectionProperty FACING = DirectionalBlock.FACING;
+public class MantletBlock extends Block implements EntityBlock {
+    public static final DirectionProperty FACING = net.minecraft.world.level.block.DirectionalBlock.FACING;
 
     private static final VoxelShape SHAPE = Shapes.create(new AABB(0.15, 0.15, 0.15, 0.85, 0.85, 0.85));
 

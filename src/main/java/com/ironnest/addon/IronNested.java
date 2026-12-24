@@ -69,8 +69,8 @@ public class IronNested {
         ItemStack stack = event.getItemStack();
         BlockEntity be = level.getBlockEntity(pos);
         Level blockLevel = be != null && be.getLevel() != null ? be.getLevel() : level;
-        boolean isMantlet = level.getBlockState(pos).is(MantletBlock.class)
-                || blockLevel.getBlockState(pos).is(MantletBlock.class);
+        boolean isMantlet = level.getBlockState(pos).is(ModContent.MANTLET_BLOCK.get())
+                || blockLevel.getBlockState(pos).is(ModContent.MANTLET_BLOCK.get());
 
         int color = stack.is(Items.SPONGE) || stack.is(Items.WATER_BUCKET) || stack.is(Items.MILK_BUCKET)
                 ? -1 : dyeColor(stack);
