@@ -17,8 +17,7 @@ public final class FineControl {
     private static final class Client {
         static boolean ctrlHeld() {
             long window = net.minecraft.client.Minecraft.getInstance().getWindow().getWindow();
-            return InputConstants.isKeyDown(window, InputConstants.KEY_LCONTROL)
-                    || InputConstants.isKeyDown(window, InputConstants.KEY_RCONTROL);
+            return InputConstants.isKeyDown(window, InputConstants.KEY_LCONTROL);
         }
     }
 }

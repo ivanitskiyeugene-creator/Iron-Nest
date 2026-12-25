@@ -23,7 +23,8 @@ import java.util.Locale;
  *
  * <p>The stored integer stays in half-RPM units ([-512, 512]), while the value board keeps
  * Create's original 0..256 scale and 32-unit milestone spacing. Holding Ctrl while
- * confirming the board adds the extra 0.5 RPM (and lowers the minimum from 1 to 0.5 RPM).
+ * confirming the board subtracts 0.5 RPM from the selected integer, giving 0.5 RPM steps
+ * and a 0.5 RPM minimum.
  */
 @Mixin(KineticScrollValueBehaviour.class)
 public abstract class KineticScrollValueBehaviourMixin extends ScrollValueBehaviour {
@@ -34,14 +35,15 @@ public abstract class KineticScrollValueBehaviourMixin extends ScrollValueBehavi
 
     @Inject(method = "getValueSettings", at = @At("HEAD"), cancellable = true)
     private void ironNested$halfRpmValueSettings(CallbackInfoReturnable<ValueSettings> cir) {
-        cir.setReturnValue(new ValueSettings(value < 0 ? 0 : 1, Math.abs(value) / 2));
+        cir.setReturnValue(new ValueSettings(value < 0 ? 0 : 1,
+                Math.max(1, (Math.abs(value) + 1) / 2)));
     }
 
     @Inject(method = "setValueSettings", at = @At("HEAD"), cancellable = true)
     private void ironNested$allowHalfRpm(Player player, ValueSettings settings, boolean ctrlDown,
                                          CallbackInfo ci) {
-        // Board value k is k RPM; Ctrl selects k + 0.5 RPM (and 0.5 RPM at k = 0).
-        int magnitude = Math.min(512, Math.max(1, settings.value()) * 2 + (ctrlDown ? 1 : 0));
+        // Board value k is k RPM; Ctrl selects k - 0.5 RPM (and 0.5 RPM at k = 1).
+        int magnitude = Math.max(1, Math.min(512, Math.max(1, settings.value()) * 2 - (ctrlDown ? 1 : 0)));
         int signed = settings.row() == 0 ? -magnitude : magnitude;
         if (this.value == signed) return;
         this.playFeedbackSound(this);
@@ -57,7 +59,7 @@ public abstract class KineticScrollValueBehaviourMixin extends ScrollValueBehavi
 
     private MutableComponent ironNested$formatValue(ValueSettings settings) {
         double rpm = FineControl.ctrlHeld()
-                ? settings.value() + 0.5
+                ? Math.max(0.5, settings.value() - 0.5)
                 : Math.max(1, settings.value());
         String number = rpm == Math.floor(rpm)
                 ? String.valueOf((long) rpm)
