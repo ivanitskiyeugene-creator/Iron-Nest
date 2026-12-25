@@ -15,19 +15,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Industrial cable anchor that mounts on walls, floors and ceilings.
- *
- * <p>{@link #FACING} is the outward normal of the surface the anchor is bolted to:
- * the iron base plate sits on the {@code -FACING} side and the brass cable clamp
- * protrudes along {@code +FACING}. Right-click two anchors in the same Sable
- * sub-level (or the ordinary world) to string a power cable bundle between them.
+ * Decorative cable anchor mount on walls, floors and ceilings.
+ * Left/right click two anchors to hang a decorative Let It Walk cord between them.
  */
 public class CableAnchorBlock extends Block implements EntityBlock {
     public static final DirectionProperty FACING = DirectionalBlock.FACING;

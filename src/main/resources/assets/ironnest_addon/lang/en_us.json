@@ -1,16 +1,9 @@
 {
-  "block.ironnest_addon.cable_anchor": "Cable Anchor",
-  "block.ironnest_addon.mantlet_block": "Gun Mantlet Mount",
+  "block.ironnest_addon.cable_anchor": "Decorative Cable Anchor",
   "itemGroup.ironnest_addon": "The Iron Nested",
-  "tooltip.ironnest_addon.mantlet_block": "Place on the barrel where it exits the turret; click the muzzle-facing side so FACING points to the barrel. Canvas spans turret (-FACING) to barrel (+FACING) and follows the Sable sub-level pose. Sneak+RMB: rotate axis. Shift+Wheel: span 1-16. Dye/Sponge: paint/wash.",
-  "chat.ironnest_addon.first_anchor": "First anchor selected. Right-click a second anchor in the same Sable sub-level (or world).",
+  "chat.ironnest_addon.first_anchor": "First anchor selected. Right-click a second anchor to hang a decorative cord.",
   "chat.ironnest_addon.selection_cancelled": "Anchor selection cancelled.",
-  "chat.ironnest_addon.must_share_sublevel": "Anchors must belong to the same Sable sub-level or the ordinary world, and be within 48 blocks.",
-  "chat.ironnest_addon.cable_linked": "Power cable linked (%s/5 cores). Right-click again to add cores, or sneak + right-click to remove.",
-  "chat.ironnest_addon.bundle_count": "Cable bundle: %s/5 cores",
-  "chat.ironnest_addon.mantlet.status": "Mantlet mount: span %s, radius %s.",
-  "chat.ironnest_addon.mantlet.axis": "Mantlet axis: %s",
-  "chat.ironnest_addon.mantlet.span": "Mantlet span: %s",
-  "chat.ironnest_addon.mantlet.painted": "Mantlet canvas repainted.",
-  "chat.ironnest_addon.mantlet.placed": "Mantlet mounted: turret %s <- block -> barrel %s (Sneak+RMB rotates axis)."
+  "chat.ironnest_addon.cable_linked": "Decorative cord hung. Right-click an anchor to remove it.",
+  "chat.ironnest_addon.cable_cut": "Decorative cord removed.",
+  "chat.ironnest_addon.must_share_sublevel": "The first anchor is no longer available. Right-click again to start over."
 }
