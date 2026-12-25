@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -27,7 +27,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class CableAnchorBlock extends Block implements EntityBlock {
     /** Let It Walk's horizontal 4-way facing: required by CordLinks.ports and CordRenderer. */
-    public static final DirectionProperty FACING = ConnectorBlock.FACING;
+    public static final EnumProperty<Direction> FACING = ConnectorBlock.FACING;
 
     private static final VoxelShape SHAPE = Shapes.create(new AABB(0.08, 0.08, 0.08, 0.92, 0.92, 0.92));
 
