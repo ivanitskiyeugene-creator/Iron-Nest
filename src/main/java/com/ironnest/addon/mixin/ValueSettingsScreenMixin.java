@@ -1,29 +1,37 @@
 package com.ironnest.addon.mixin;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.ironnest.addon.client.FineControl;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBoard;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour.ValueSettings;
+import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsPacket;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsScreen;
-import net.minecraft.client.Minecraft;
+import net.createmod.catnip.platform.CatnipServices;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec2;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Shift/Ctrl fine scrolling on the half-RPM Creative Motor board.
- *
- * <p>Create's original screen only reacts to Shift with a coarse milestone
- * interval. Our board uses {@code maxValue = 512} half-RPM units; holding Shift
- * or Ctrl steps by 1 unit (0.5 RPM), otherwise by 2 units (1 RPM).
+ * Ctrl + mouse wheel steps the Creative Motor speed by 0.5 RPM while keeping
+ * Create's original 0..256 board and GUI width.
  */
 @Mixin(ValueSettingsScreen.class)
 public abstract class ValueSettingsScreenMixin {
     @Shadow
     private ValueSettingsBoard board;
+
+    @Shadow
+    private BlockPos pos;
+
+    @Shadow
+    private int netId;
 
     @Shadow
     private ValueSettings getClosestCoordinate(int mouseX, int mouseY) {
@@ -40,26 +48,46 @@ public abstract class ValueSettingsScreenMixin {
         throw new AbstractMethodError();
     }
 
+    @Shadow
+    private void onClose() {
+        throw new AbstractMethodError();
+    }
+
+    @Unique
+    private int ironNested$scrolledHalfRpm = -1;
+
+    @Unique
+    private int ironNested$scrolledRow = 1;
+
+    private boolean ironNested$isMotorBoard() {
+        return this.board.maxValue() == 256 && this.board.milestoneInterval() == 32;
+    }
+
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void ironNested$fineHalfRpmScroll(double mouseX, double mouseY,
                                               double scrollX, double scrollY,
                                               CallbackInfoReturnable<Boolean> cir) {
-        if (this.board.maxValue() != 512) return; // not the Creative Motor board
-
-        long window = Minecraft.getInstance().getWindow().getWindow();
-        boolean fine = InputConstants.isKeyDown(window, InputConstants.KEY_LSHIFT)
-                || InputConstants.isKeyDown(window, InputConstants.KEY_RSHIFT)
-                || InputConstants.isKeyDown(window, InputConstants.KEY_LCONTROL)
-                || InputConstants.isKeyDown(window, InputConstants.KEY_RCONTROL);
-        int step = fine ? 1 : 2;
+        if (!ironNested$isMotorBoard() || !FineControl.ctrlHeld()) return;
 
         ValueSettings hovered = this.getClosestCoordinate((int) mouseX, (int) mouseY);
-        int next = Mth.clamp(hovered.value() + (int) Math.signum(scrollY) * step, 0, this.board.maxValue());
-        if (next == hovered.value()) {
-            cir.setReturnValue(true);
-            return;
-        }
-        this.setCursor(this.getCoordinateOfValue(hovered.row(), next));
+        int next = Mth.clamp(hovered.value() * 2 + (int) Math.signum(scrollY), 1, 512);
+        this.ironNested$scrolledHalfRpm = next;
+        this.ironNested$scrolledRow = hovered.row();
+        this.setCursor(this.getCoordinateOfValue(hovered.row(), next / 2));
         cir.setReturnValue(true);
+    }
+
+    @Inject(method = "saveAndClose", at = @At("HEAD"), cancellable = true)
+    private void ironNested$saveHalfRpm(double mouseX, double mouseY, CallbackInfo ci) {
+        int halfRpm = this.ironNested$scrolledHalfRpm;
+        this.ironNested$scrolledHalfRpm = -1;
+        if (halfRpm < 0 || !ironNested$isMotorBoard() || !FineControl.ctrlHeld()) return;
+        if (Math.abs(this.getCoordinateOfValue(this.ironNested$scrolledRow, halfRpm / 2).x - mouseX) > 4.0f) return;
+
+        CatnipServices.NETWORK.sendToServer(new ValueSettingsPacket(
+                this.pos, this.ironNested$scrolledRow, halfRpm / 2, null, null,
+                Direction.UP, (halfRpm & 1) == 1, this.netId));
+        this.onClose();
+        ci.cancel();
     }
 }
