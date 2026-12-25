@@ -52,7 +52,7 @@ side = "BOTH"
 
 [[dependencies.${mod_id}]]
 modId = "let_it_walk"
-type = "optional"
+type = "required"
 versionRange = "[1.0.0,)"
 ordering = "AFTER"
 side = "BOTH"

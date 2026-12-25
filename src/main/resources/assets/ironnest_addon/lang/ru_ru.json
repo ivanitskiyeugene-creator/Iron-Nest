@@ -1,16 +1,9 @@
 {
-  "block.ironnest_addon.cable_anchor": "Анкер кабеля",
-  "block.ironnest_addon.mantlet_block": "Крепление кожуха орудия",
+  "block.ironnest_addon.cable_anchor": "Декоративный анкер кабеля",
   "itemGroup.ironnest_addon": "The Iron Nested",
-  "tooltip.ironnest_addon.mantlet_block": "Поставьте на ствол у выхода из башни, кликнув по стороне, обращённой к дулу: FACING укажет на ствол. Полотно держится между точкой башни (-FACING) и точкой ствола (+FACING) и следует за позой сабуровни. Shift+ПКМ: повернуть ось. Shift+колесо: размах 1–16. Краситель/губка: покраска.",
-  "chat.ironnest_addon.first_anchor": "Первый анкер выбран. Кликните ПКМ по второму анкеру в том же сабуровне Sable (или в обычном мире).",
+  "chat.ironnest_addon.first_anchor": "Первый анкер выбран. Кликните ПКМ по второму, чтобы подвесить декоративный шнур.",
   "chat.ironnest_addon.selection_cancelled": "Выбор анкера отменён.",
-  "chat.ironnest_addon.must_share_sublevel": "Анкеры должны находиться в одном сабуровне Sable или в обычном мире, на расстоянии не более 48 блоков.",
-  "chat.ironnest_addon.cable_linked": "Силовой кабель протянут (%s/5 жил). Повторный ПКМ добавляет жилы, Shift+ПКМ уменьшает.",
-  "chat.ironnest_addon.bundle_count": "Пучок кабелей: %s/5 жил",
-  "chat.ironnest_addon.mantlet.status": "Крепление кожуха: размах %s, радиус %s.",
-  "chat.ironnest_addon.mantlet.axis": "Ось кожуха: %s",
-  "chat.ironnest_addon.mantlet.span": "Размах кожуха: %s",
-  "chat.ironnest_addon.mantlet.painted": "Полотно кожуха перекрашено.",
-  "chat.ironnest_addon.mantlet.placed": "Кожух установлен: башня %s <- блок -> ствол %s (Shift+ПКМ поворачивает ось)."
+  "chat.ironnest_addon.cable_linked": "Декоративный шнур подвешен. ПКМ по анкеру — убрать.",
+  "chat.ironnest_addon.cable_cut": "Декоративный шнур убран.",
+  "chat.ironnest_addon.must_share_sublevel": "Первый анкер больше не доступен. Кликните ПКМ заново."
 }
