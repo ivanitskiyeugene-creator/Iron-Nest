@@ -1,0 +1,43 @@
+{
+  "type": "create:mechanical_crafting",
+  "accept_mirrored": false,
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "C": {
+      "item": "create:copper_sheet"
+    },
+    "D": {
+      "item": "minecraft:dried_kelp"
+    },
+    "H": {
+      "item": "create:honey_bucket"
+    },
+    "I": {
+      "item": "create:andesite_alloy"
+    },
+    "M": {
+      "item": "create:precision_mechanism"
+    },
+    "P": {
+      "item": "create:mechanical_pump"
+    },
+    "S": {
+      "item": "create:shaft"
+    }
+  },
+  "pattern": [
+    "CSC",
+    "BIB",
+    "BHB",
+    "BMB",
+    "DPD"
+  ],
+  "result": {
+    "count": 1,
+    "id": "ironnest_addon:giant_hydraulic_rod"
+  },
+  "show_notification": false
+}

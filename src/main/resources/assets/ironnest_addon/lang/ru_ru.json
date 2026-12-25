@@ -1,5 +1,6 @@
 {
   "block.ironnest_addon.cable_anchor": "Декоративный анкер кабеля",
+  "item.ironnest_addon.giant_hydraulic_rod": "Большой гидравлический шток",
   "itemGroup.ironnest_addon": "The Iron Nested",
   "chat.ironnest_addon.first_anchor": "Первый анкер выбран. Кликните ПКМ по второму, чтобы подвесить декоративный шнур.",
   "chat.ironnest_addon.selection_cancelled": "Выбор анкера отменён.",

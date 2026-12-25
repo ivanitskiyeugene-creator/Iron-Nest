@@ -1,5 +1,6 @@
 {
   "block.ironnest_addon.cable_anchor": "Decorative Cable Anchor",
+  "item.ironnest_addon.giant_hydraulic_rod": "Giant Hydraulic Rod",
   "itemGroup.ironnest_addon": "The Iron Nested",
   "chat.ironnest_addon.first_anchor": "First anchor selected. Right-click a second anchor to hang a decorative cord.",
   "chat.ironnest_addon.selection_cancelled": "Anchor selection cancelled.",
