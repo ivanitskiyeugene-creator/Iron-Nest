@@ -1,29 +1,27 @@
 {
   "variants": {
-    "facing=up": {
-      "model": "ironnest_addon:block/cable_anchor"
-    },
-    "facing=down": {
-      "model": "ironnest_addon:block/cable_anchor",
-      "x": 180
+    "facing=east": {
+      "model": "let_it_walk:block/cord_anchor"
     },
     "facing=south": {
-      "model": "ironnest_addon:block/cable_anchor",
+      "model": "let_it_walk:block/cord_anchor",
+      "x": 270
+    },
+    "facing=west": {
+      "model": "let_it_walk:block/cord_anchor",
       "x": 90
     },
     "facing=north": {
-      "model": "ironnest_addon:block/cable_anchor",
-      "x": 270
+      "model": "let_it_walk:block/cord_anchor",
+      "y": 270
     },
-    "facing=east": {
-      "model": "ironnest_addon:block/cable_anchor",
-      "x": 90,
+    "facing=up": {
+      "model": "let_it_walk:block/cord_anchor",
       "y": 90
     },
-    "facing=west": {
-      "model": "ironnest_addon:block/cable_anchor",
-      "x": 90,
-      "y": 270
+    "facing=down": {
+      "model": "let_it_walk:block/cord_anchor",
+      "y": 180
     }
   }
 }
