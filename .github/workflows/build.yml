@@ -28,7 +28,12 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build with Gradle
-        run: ./gradlew build
+        run: |
+          set +e
+          ./gradlew build > /tmp/build.log 2>&1
+          code=$?
+          grep -iE "error:|what went wrong|Could not|Execution failed|Caused by" /tmp/build.log | head -30 | while IFS= read -r line; do echo "::error::$line"; done
+          exit $code
 
       - name: Upload built mod jar
         uses: actions/upload-artifact@v4
