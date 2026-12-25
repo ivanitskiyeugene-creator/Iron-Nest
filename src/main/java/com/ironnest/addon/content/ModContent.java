@@ -5,6 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.bus.api.IEventBus;
@@ -29,6 +30,10 @@ public final class ModContent {
     public static final DeferredItem<BlockItem> CABLE_ANCHOR_ITEM =
             ITEMS.registerSimpleBlockItem(CABLE_ANCHOR);
 
+    /** Standalone decorative copy of Transmission &amp; Linkage's Giant Hydraulic Rod. */
+    public static final DeferredItem<Item> GIANT_HYDRAULIC_ROD =
+            ITEMS.register("giant_hydraulic_rod", () -> new Item(new Item.Properties().stacksTo(16)));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CableAnchorBlockEntity>> CABLE_ANCHOR_BE =
             BLOCK_ENTITIES.register("cable_anchor", () ->
                     BlockEntityType.Builder.of(CableAnchorBlockEntity::new, CABLE_ANCHOR.get()).build(null));
@@ -37,7 +42,10 @@ public final class ModContent {
             CREATIVE_TABS.register("main", () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.ironnest_addon"))
                     .icon(() -> new ItemStack(CABLE_ANCHOR_ITEM.get()))
-                    .displayItems((params, output) -> output.accept(CABLE_ANCHOR_ITEM.get()))
+                    .displayItems((params, output) -> {
+                        output.accept(CABLE_ANCHOR_ITEM.get());
+                        output.accept(GIANT_HYDRAULIC_ROD.get());
+                    })
                     .build());
 
     public static void register(IEventBus bus) {
