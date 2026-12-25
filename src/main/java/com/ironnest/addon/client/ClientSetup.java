@@ -16,6 +16,6 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(ModContent.CABLE_ANCHOR_BE.get(), CordRenderer::new);
+        event.registerBlockEntityRenderer(ModContent.CABLE_ANCHOR_BE.get(), ctx -> new CordRenderer(ctx));
     }
 }
