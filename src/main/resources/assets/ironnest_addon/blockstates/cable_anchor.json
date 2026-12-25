@@ -14,14 +14,6 @@
     "facing=north": {
       "model": "let_it_walk:block/cord_anchor",
       "y": 270
-    },
-    "facing=up": {
-      "model": "let_it_walk:block/cord_anchor",
-      "y": 90
-    },
-    "facing=down": {
-      "model": "let_it_walk:block/cord_anchor",
-      "y": 180
     }
   }
 }
