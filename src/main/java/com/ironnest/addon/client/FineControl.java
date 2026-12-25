@@ -10,7 +10,7 @@ public final class FineControl {
     private FineControl() {}
 
     public static boolean ctrlHeld() {
-        if (!FMLEnvironment.dist.isClient()) return false;
+        if (FMLEnvironment.dist != Dist.CLIENT) return false;
         return Client.ctrlHeld();
     }
 
