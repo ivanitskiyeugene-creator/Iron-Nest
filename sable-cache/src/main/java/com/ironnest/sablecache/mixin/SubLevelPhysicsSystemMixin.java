@@ -1,6 +1,7 @@
 package com.ironnest.sablecache.mixin;
 
 import com.ironnest.sablecache.cache.AssemblyContext;
+import com.ironnest.sablecache.cache.SubLevelPhysicsSystemAccess;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import dev.ryanhcode.sable.sublevel.system.ticket.PhysicsChunkTicketManager;
 import net.minecraft.core.SectionPos;
@@ -16,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Branch V: suppress per-block mass updates and 7x native collider calls during cached assembly. */
 @Mixin(SubLevelPhysicsSystem.class)
 public abstract class SubLevelPhysicsSystemMixin
-        implements SubLevelAssemblyHelperMixin.SubLevelPhysicsSystemAccess {
+        implements SubLevelPhysicsSystemAccess {
 
     @Shadow
     private PhysicsChunkTicketManager ticketManager;

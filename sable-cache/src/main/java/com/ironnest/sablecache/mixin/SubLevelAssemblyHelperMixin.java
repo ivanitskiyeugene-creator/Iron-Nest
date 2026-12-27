@@ -5,6 +5,7 @@ import com.ironnest.sablecache.cache.AssemblyContext;
 import com.ironnest.sablecache.cache.CachedSubLevelData;
 import com.ironnest.sablecache.cache.ColliderBakeryHelper;
 import com.ironnest.sablecache.cache.ServerCacheManager;
+import com.ironnest.sablecache.cache.SubLevelPhysicsSystemAccess;
 import com.ironnest.sablecache.content.CacheAnchorBlock;
 import com.ironnest.sablecache.content.CacheAnchorBlockEntity;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
@@ -80,7 +81,7 @@ public abstract class SubLevelAssemblyHelperMixin {
                         ColliderBakeryHelper.uploadSection(plotLevel,
                                 SectionPos.of(originSecX + sec.x(), originSecY + sec.y(), originSecZ + sec.z()),
                                 entry.getValue());
-                        ((SubLevelPhysicsSystemAccess) dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem.get(plotLevel))
+                        ((SubLevelPhysicsSystemAccess) (Object) dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem.get(plotLevel))
                                 .sableCache$addTicket(SectionPos.of(
                                         originSecX + sec.x(), originSecY + sec.y(), originSecZ + sec.z()));
                     }
@@ -106,10 +107,5 @@ public abstract class SubLevelAssemblyHelperMixin {
         } finally {
             AssemblyContext.end();
         }
-    }
-
-    /** Helper interface implemented via mixin on SubLevelPhysicsSystem. */
-    public interface SubLevelPhysicsSystemAccess {
-        void sableCache$addTicket(SectionPos pos);
     }
 }
