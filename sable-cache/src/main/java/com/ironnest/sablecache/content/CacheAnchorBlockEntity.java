@@ -13,7 +13,6 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import com.ironnest.sablecache.content.CacheAnchorBlock;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
@@ -26,9 +25,12 @@ public class CacheAnchorBlockEntity extends BlockEntity {
 
     public static final String TAG_CACHE_ID = "cacheId";
     public static final String TAG_IS_VALID = "isValid";
+    public static final String TAG_CAPTURE_ORIGIN = "captureOrigin";
 
     private UUID cacheId = UUID.randomUUID();
     private boolean isValid = false;
+    /** The assembly origin of the first (capturing) assembly, may equal the anchor itself. */
+    private BlockPos captureOrigin = BlockPos.ZERO;
 
     public CacheAnchorBlockEntity(BlockPos pos, BlockState state) {
         super(SableAssemblyCache.CACHE_ANCHOR_BE.get(), pos, state);
@@ -40,6 +42,16 @@ public class CacheAnchorBlockEntity extends BlockEntity {
 
     public boolean isValid() {
         return this.isValid;
+    }
+
+    public BlockPos getCaptureOrigin() {
+        return this.captureOrigin;
+    }
+
+    public void setCaptureOrigin(BlockPos captureOrigin) {
+        if (this.captureOrigin.equals(captureOrigin)) return;
+        this.captureOrigin = captureOrigin;
+        this.setChanged();
     }
 
     public void setValid(boolean valid) {
@@ -62,6 +74,8 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putUUID(TAG_CACHE_ID, this.cacheId);
         tag.putBoolean(TAG_IS_VALID, this.isValid);
+        tag.putIntArray(TAG_CAPTURE_ORIGIN, new int[]{
+                this.captureOrigin.getX(), this.captureOrigin.getY(), this.captureOrigin.getZ()});
     }
 
     @Override
@@ -71,6 +85,10 @@ public class CacheAnchorBlockEntity extends BlockEntity {
             this.cacheId = tag.getUUID(TAG_CACHE_ID);
         }
         this.isValid = tag.getBoolean(TAG_IS_VALID);
+        int[] origin = tag.getIntArray(TAG_CAPTURE_ORIGIN);
+        if (origin.length == 3) {
+            this.captureOrigin = new BlockPos(origin[0], origin[1], origin[2]);
+        }
     }
 
     @Override
@@ -78,12 +96,17 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         super.onLoad();
         if (!(this.level instanceof ServerLevel serverLevel)) return;
         AnchorRegistry.unregister(serverLevel, this.worldPosition);
-        if (!this.isValid) return;
+        if (!this.isValid) {
+            AnchorRegistry.registerAnchor(serverLevel, this.worldPosition);
+            return;
+        }
         CachedSubLevelData data = ServerCacheManager.get(serverLevel).get(this.cacheId);
         if (data != null) {
-            AnchorRegistry.register(serverLevel, this.worldPosition, this.cacheId, data);
+            AnchorRegistry.register(serverLevel, this.worldPosition,
+                    this.cacheId, this.captureOrigin, data);
         } else {
             this.isValid = false;
+            AnchorRegistry.registerAnchor(serverLevel, this.worldPosition);
         }
     }
 

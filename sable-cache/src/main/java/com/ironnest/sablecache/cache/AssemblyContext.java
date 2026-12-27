@@ -11,6 +11,9 @@ public final class AssemblyContext {
     private static final ThreadLocal<AssemblyContext> CURRENT = new ThreadLocal<>();
 
     public final BlockPos anchorPos;
+    public final BlockPos origin;
+    /** Constant offset from the assembly origin to the Cache Anchor block. */
+    public final BlockPos anchorOffset;
     public final UUID cacheId;
     /** Non-null = restore from cache (Branch V); null = capture after normal assembly (Branch B). */
     public final CachedSubLevelData cachedData;
@@ -19,8 +22,10 @@ public final class AssemblyContext {
     public ServerSubLevel subLevel;
     public boolean sectionsUploaded;
 
-    private AssemblyContext(BlockPos anchorPos, UUID cacheId, CachedSubLevelData cachedData) {
+    private AssemblyContext(BlockPos anchorPos, BlockPos origin, UUID cacheId, CachedSubLevelData cachedData) {
         this.anchorPos = anchorPos;
+        this.origin = origin;
+        this.anchorOffset = anchorPos.subtract(origin);
         this.cacheId = cacheId;
         this.cachedData = cachedData;
     }
@@ -29,14 +34,15 @@ public final class AssemblyContext {
         return this.cachedData != null;
     }
 
-    public static AssemblyContext beginCapture(BlockPos anchorPos, UUID cacheId) {
-        AssemblyContext ctx = new AssemblyContext(anchorPos, cacheId, null);
+    public static AssemblyContext beginCapture(BlockPos anchorPos, BlockPos origin, UUID cacheId) {
+        AssemblyContext ctx = new AssemblyContext(anchorPos, origin, cacheId, null);
         CURRENT.set(ctx);
         return ctx;
     }
 
-    public static AssemblyContext beginRestore(BlockPos anchorPos, UUID cacheId, CachedSubLevelData data) {
-        AssemblyContext ctx = new AssemblyContext(anchorPos, cacheId, data);
+    public static AssemblyContext beginRestore(BlockPos anchorPos, BlockPos origin, UUID cacheId,
+                                               CachedSubLevelData data) {
+        AssemblyContext ctx = new AssemblyContext(anchorPos, origin, cacheId, data);
         CURRENT.set(ctx);
         return ctx;
     }

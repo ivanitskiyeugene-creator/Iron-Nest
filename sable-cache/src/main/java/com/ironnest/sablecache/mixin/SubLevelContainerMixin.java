@@ -21,7 +21,7 @@ public abstract class SubLevelContainerMixin {
         if (!(cir.getReturnValue() instanceof ServerSubLevel serverSubLevel)) return;
 
         ctx.subLevel = serverSubLevel;
-        ctx.plotAnchor = serverSubLevel.getPlot().getCenterBlock();
+        ctx.plotAnchor = serverSubLevel.getPlot().getCenterBlock().offset(ctx.anchorOffset);
         // Re-run buildMassTracker now that plotAnchor is known: ServerSubLevelMixin
         // replaces the empty scan with our cached mass properties.
         serverSubLevel.buildMassTracker();

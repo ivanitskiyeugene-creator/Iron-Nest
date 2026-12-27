@@ -63,17 +63,16 @@ public final class ColliderBakeryHelper {
     }
 
     /** Called on the main server thread, after the sublevel has been assembled. */
-    public static CachedSubLevelData capture(ServerSubLevel subLevel, BlockPos worldAnchor) {
+    public static CachedSubLevelData capture(ServerSubLevel subLevel, BlockPos movedAnchor) {
         ServerLevel plotLevel = subLevel.getLevel();
         ServerLevelPlot plot = subLevel.getPlot();
-        BlockPos plotAnchor = plot.getCenterBlock();
 
         LevelAccelerator accelerator = new LevelAccelerator(plotLevel);
         RapierVoxelColliderBakery bakery = new RapierVoxelColliderBakery(accelerator);
 
-        int originSecX = SectionPos.blockToSectionCoord(plotAnchor.getX());
-        int originSecY = SectionPos.blockToSectionCoord(plotAnchor.getY());
-        int originSecZ = SectionPos.blockToSectionCoord(plotAnchor.getZ());
+        int originSecX = SectionPos.blockToSectionCoord(movedAnchor.getX());
+        int originSecY = SectionPos.blockToSectionCoord(movedAnchor.getY());
+        int originSecZ = SectionPos.blockToSectionCoord(movedAnchor.getZ());
 
         Map<Integer, Integer> handleToPalette = new HashMap<>();
         List<CachedSubLevelData.ColliderRecipe> palette = new ArrayList<>();
@@ -99,9 +98,9 @@ public final class ColliderBakeryHelper {
                             anySolid = true;
 
                             BlockPos localPos = new BlockPos(
-                                    secPos.minBlockX() + bx - plotAnchor.getX(),
-                                    secPos.minBlockY() + by - plotAnchor.getY(),
-                                    secPos.minBlockZ() + bz - plotAnchor.getZ());
+                                    secPos.minBlockX() + bx - movedAnchor.getX(),
+                                    secPos.minBlockY() + by - movedAnchor.getY(),
+                                    secPos.minBlockZ() + bz - movedAnchor.getZ());
                             relativePositions.add(localPos);
 
                             BlockPos plotPos = new BlockPos(
@@ -138,15 +137,16 @@ public final class ColliderBakeryHelper {
         Vector3dc com = massData.getCenterOfMass();
         Vector3d comOffset = com == null
                 ? new Vector3d(0.0, 0.0, 0.0)
-                : new Vector3d(com.x() - plotAnchor.getX(), com.y() - plotAnchor.getY(), com.z() - plotAnchor.getZ());
+                : new Vector3d(com.x() - movedAnchor.getX(), com.y() - movedAnchor.getY(), com.z() - movedAnchor.getZ());
         Matrix3d inertia = new Matrix3d(massData.getInertiaTensor());
         double mass = massData.getMass();
 
-        // worldAnchor is unused directly (positions are expressed relative to plotAnchor,
-        // which maps 1:1 to worldAnchor under AssemblyTransform), kept for API clarity.
-        if (worldAnchor == null) throw new IllegalArgumentException("anchor required");
+        // All positions and sections are relative to the anchor block, so any later
+        // assembly started at the anchor identifies this cache in O(1).
+        if (movedAnchor == null) throw new IllegalArgumentException("anchor required");
 
-        return new CachedSubLevelData(relativePositions, mass, comOffset, inertia, palette, sections);
+        return new CachedSubLevelData(relativePositions, mass,
+                comOffset, inertia, palette, sections);
     }
 
         private static CachedSubLevelData.ColliderRecipe recipeFor(ServerLevel level, BlockState state,

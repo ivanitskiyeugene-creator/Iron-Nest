@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Branch V: replace the BFS / flood-fill with the cached block offset list. */
+/** Branch V: O(1) cache identification by assembly origin, then skip the BFS / flood-fill. */
 @Mixin(SubLevelAssemblyHelper.class)
 public abstract class SubLevelAssemblyHelperGatherMixin {
 
@@ -28,12 +28,10 @@ public abstract class SubLevelAssemblyHelperGatherMixin {
                                                  int maximumBlocksToAssemble,
                                                  @Nullable FrontierPredicate frontierPredicate,
                                                  CallbackInfoReturnable<GatherResult> cir) {
-        AnchorRegistry.Entry entry = AnchorRegistry.findForBlock(level, gatherOrigin);
+        AnchorRegistry.Entry entry = AnchorRegistry.findForOrigin(level, gatherOrigin);
         if (entry == null) return;
 
-        if (!(level.getBlockEntity(entry.anchorPos()) instanceof CacheAnchorBlockEntity anchor)
-                || !anchor.isValid()
-                || !entry.cacheId().equals(anchor.getCacheId())) {
+        if (!(level.getBlockEntity(entry.anchorPos()) instanceof CacheAnchorBlockEntity anchor)) {
             AnchorRegistry.unregister(level, entry.anchorPos());
             return;
         }
@@ -41,6 +39,7 @@ public abstract class SubLevelAssemblyHelperGatherMixin {
         if (data == null) {
             anchor.setValid(false);
             AnchorRegistry.unregister(level, entry.anchorPos());
+            AnchorRegistry.registerAnchor(level, entry.anchorPos());
             return;
         }
 

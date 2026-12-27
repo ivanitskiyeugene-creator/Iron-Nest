@@ -6,7 +6,6 @@ import com.ironnest.sablecache.cache.CachedSubLevelData;
 import com.ironnest.sablecache.cache.ColliderBakeryHelper;
 import com.ironnest.sablecache.cache.ServerCacheManager;
 import com.ironnest.sablecache.cache.SubLevelPhysicsSystemAccess;
-import com.ironnest.sablecache.content.CacheAnchorBlock;
 import com.ironnest.sablecache.content.CacheAnchorBlockEntity;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
@@ -24,7 +23,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Main assembly interception point.
+ * Main assembly interception point. Cache identity is O(1): the assembly origin
+ * must be the Cache Anchor block (or the exact origin used during capture). Any
+ * other assembly — including a nested sub-level built on top of a cached one —
+ * runs 100% stock Sable code and never touches the existing cache.
  *
  * <p>Branch A: no anchor -> 100% original Sable code.
  * <p>Branch B: anchor without a valid cache -> original assembly, then capture results.
@@ -35,26 +37,28 @@ import java.util.UUID;
 public abstract class SubLevelAssemblyHelperMixin {
 
     @Inject(method = "assembleBlocks", at = @At("HEAD"))
-    private static void sableCache$beginAssembly(ServerLevel level, BlockPos anchor,
+    private static void sableCache$beginAssembly(ServerLevel level, BlockPos origin,
                                                  Iterable<BlockPos> blocks, BoundingBox3ic bounds,
                                                  CallbackInfoReturnable<ServerSubLevel> cir) {
-        CacheAnchorBlockEntity anchorEntity = AnchorRegistry.findAnchorEntity(level, blocks);
-        if (anchorEntity == null) return;
-
-        BlockPos anchorPos = anchorEntity.getBlockPos();
-        UUID cacheId = anchorEntity.getCacheId();
-        CachedSubLevelData data = anchorEntity.isValid()
-                ? ServerCacheManager.get(level).get(cacheId)
-                : null;
-        if (data != null) {
-            AssemblyContext.beginRestore(anchorPos, cacheId, data);
-        } else {
-            AssemblyContext.beginCapture(anchorPos, cacheId);
+        AnchorRegistry.Entry entry = AnchorRegistry.findForOrigin(level, origin);
+        if (entry != null) {
+            CachedSubLevelData data = ServerCacheManager.get(level).get(entry.cacheId());
+            if (data != null) {
+                AssemblyContext.beginRestore(entry.anchorPos(), origin, entry.cacheId(), data);
+            } else {
+                // Valid anchor, but the cache file is missing/corrupt: recapture this assembly.
+                AssemblyContext.beginCapture(entry.anchorPos(), origin, entry.cacheId());
+            }
+            return;
         }
+
+        CacheAnchorBlockEntity anchor = AnchorRegistry.findForCapture(level, origin);
+        if (anchor == null) return;
+        AssemblyContext.beginCapture(anchor.getBlockPos(), origin, anchor.getCacheId());
     }
 
     @Inject(method = "assembleBlocks", at = @At("RETURN"), cancellable = true)
-    private static void sableCache$finishAssembly(ServerLevel level, BlockPos anchor,
+    private static void sableCache$finishAssembly(ServerLevel level, BlockPos origin,
                                                   Iterable<BlockPos> blocks, BoundingBox3ic bounds,
                                                   CallbackInfoReturnable<ServerSubLevel> cir) {
         AssemblyContext ctx = AssemblyContext.current();
@@ -65,10 +69,21 @@ public abstract class SubLevelAssemblyHelperMixin {
 
             ServerLevelPlot plot = subLevel.getPlot();
             ServerLevel plotLevel = subLevel.getLevel();
-            BlockPos movedAnchor = plot.getCenterBlock();
-            if (ctx.plotAnchor == null) ctx.plotAnchor = movedAnchor;
+            BlockPos movedAnchor = plot.getCenterBlock().offset(ctx.anchorOffset);
+            ctx.plotAnchor = movedAnchor;
+
+            if (!(plotLevel.getBlockEntity(movedAnchor) instanceof CacheAnchorBlockEntity moved)
+                    || !ctx.cacheId.equals(moved.getCacheId())) {
+                com.ironnest.sablecache.SableAssemblyCache.LOGGER.warn(
+                        "[SableCache] Anchor {} did not move with the sub-level; skipping cache",
+                        ctx.anchorPos);
+                return;
+            }
 
             if (ctx.isCached()) {
+                moved.setValid(true);
+                AnchorRegistry.register(plotLevel, movedAnchor, ctx.cacheId,
+                        moved.getCaptureOrigin(), ctx.cachedData);
                 // Bulk-upload cached voxel collider sections (zero geometry re-scan).
                 if (!ctx.sectionsUploaded) {
                     Map<CachedSubLevelData.CachedSection, int[]> sections =
@@ -92,12 +107,11 @@ public abstract class SubLevelAssemblyHelperMixin {
                 }
             } else {
                 // Branch B: capture pre-computed geometry, colliders and mass properties.
-                CachedSubLevelData data = ColliderBakeryHelper.capture(subLevel, ctx.anchorPos);
+                CachedSubLevelData data = ColliderBakeryHelper.capture(subLevel, movedAnchor);
                 ServerCacheManager.get(level).save(ctx.cacheId, data);
-                if (plotLevel.getBlockEntity(movedAnchor) instanceof CacheAnchorBlockEntity moved) {
-                    moved.setValid(true);
-                }
-                AnchorRegistry.register(plotLevel, movedAnchor, ctx.cacheId, data);
+                moved.setCaptureOrigin(ctx.origin);
+                moved.setValid(true);
+                AnchorRegistry.register(plotLevel, movedAnchor, ctx.cacheId, ctx.origin, data);
             }
         } catch (Throwable t) {
             com.ironnest.sablecache.SableAssemblyCache.LOGGER.error(

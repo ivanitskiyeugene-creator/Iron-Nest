@@ -13,15 +13,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Pre-computed assembly data, stored relative to the anchor position.
+ * Pre-computed assembly data, stored relative to the Cache Anchor block.
  *
  * <p>Contains only lightweight, version-checked NBT: block offsets, mass properties,
  * packed voxel section data (with a serializable collider palette, because Rapier
- * collider handles are session-local and cannot be persisted verbatim).
+ * collider handles are session-local and cannot be persisted verbatim). All positions
+ * are relative to the anchor, so the anchor block alone identifies its cache in O(1)
+ * without ever comparing block sets.
  */
 public final class CachedSubLevelData {
 
-    public static final int FORMAT_VERSION = 2;
+    public static final int FORMAT_VERSION = 3;
 
     /** Describes how to recreate one Rapier voxel collider in the current session. */
     public record ColliderRecipe(double friction, double volume, double restitution,
@@ -48,7 +50,7 @@ public final class CachedSubLevelData {
         }
     }
 
-    /** One 16x16x16 section, in xzy order, relative to the anchor's section origin. */
+    /** One 16x16x16 section, in xzy order, relative to the anchor's section. */
     public record CachedSection(int x, int y, int z, int[] packed) {
         public CompoundTag toNbt() {
             CompoundTag tag = new CompoundTag();

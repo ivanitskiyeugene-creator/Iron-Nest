@@ -1,146 +1,148 @@
 package com.ironnest.sablecache.cache;
 
+import com.ironnest.sablecache.SableAssemblyCache;
 import com.ironnest.sablecache.content.CacheAnchorBlockEntity;
-import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Per-level spatial index of cached anchors and the block positions they cover.
- * Enables O(1) cache hits at {@code gatherConnectedBlocks} without any BFS.
+ * Per-level O(1) index of Cache Anchors and the assembly origins their caches belong to.
+ *
+ * <p>A cache is identified by its anchor block entity and one or two exact origin
+ * positions (the anchor itself, plus the origin used during the first assembly).
+ * No block-set scanning or per-block comparison is ever performed, so cached
+ * assemblies stay O(1) to recognize while unrelated assemblies (such as a nested
+ * sub-level built on top of a cached one) fall back to stock Sable untouched.
  */
 public final class AnchorRegistry {
 
-    public record Entry(ServerLevel level, BlockPos anchorPos, UUID cacheId,
-                        CachedSubLevelData data, Map<BlockPos, BlockPos> blockToAnchor) {
-        public boolean covers(BlockPos pos) {
-            return this.blockToAnchor.containsKey(pos);
-        }
-    }
+    public record Entry(ServerLevel level, BlockPos anchorPos, BlockPos captureOrigin, UUID cacheId,
+                        CachedSubLevelData data) {}
 
-    private static final Map<ServerLevel, List<Entry>> ENTRIES = new ConcurrentHashMap<>();
-    private static final Map<ServerLevel, Map<BlockPos, Entry>> BY_BLOCK = new ConcurrentHashMap<>();
+    /** All known anchor positions on a level, including ones not cached yet. */
+    private static final Map<ServerLevel, Map<BlockPos, Entry>> ANCHORS = new ConcurrentHashMap<>();
+    /** Validated entries, keyed by the exact assembly origins they belong to. */
+    private static final Map<ServerLevel, Map<BlockPos, Entry>> BY_ORIGIN = new ConcurrentHashMap<>();
 
     private AnchorRegistry() {}
 
-    public static void register(ServerLevel level, BlockPos anchorPos, UUID cacheId, CachedSubLevelData data) {
+    private static Entry anchorEntry(ServerLevel level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor)) return null;
+        return new Entry(level, pos, anchor.getCaptureOrigin(), anchor.getCacheId(), null);
+    }
+
+    /** Registers an anchor that has no valid cache yet, so its first assembly can find it. */
+    public static void registerAnchor(ServerLevel level, BlockPos anchorPos) {
+        if (level == null || anchorPos == null) return;
+        Entry entry = anchorEntry(level, anchorPos);
+        if (entry == null) return;
+        ANCHORS.computeIfAbsent(level, k -> new ConcurrentHashMap<>()).put(anchorPos, entry);
+        Map<BlockPos, Entry> origins = BY_ORIGIN.get(level);
+        if (origins != null) origins.values().removeIf(e -> e.anchorPos().equals(anchorPos));
+    }
+
+    /** Registers a validated cache under both its anchor position and its capture origin. */
+    public static void register(ServerLevel level, BlockPos anchorPos, UUID cacheId,
+                                BlockPos captureOrigin, CachedSubLevelData data) {
         if (level == null || data == null) return;
         unregister(level, anchorPos);
-        Map<BlockPos, BlockPos> blockToAnchor = new HashMap<>();
-        for (BlockPos rel : data.relativePositions()) {
-            blockToAnchor.put(anchorPos.offset(rel), anchorPos);
-        }
-        Entry entry = new Entry(level, anchorPos, cacheId, data, Map.copyOf(blockToAnchor));
-        ENTRIES.computeIfAbsent(level, k -> new ArrayList<>()).add(entry);
-        BY_BLOCK.computeIfAbsent(level, k -> new ConcurrentHashMap<>()).putAll(blockToAnchor.entrySet().stream()
-                .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, e -> entry)));
+        Entry entry = new Entry(level, anchorPos, captureOrigin, cacheId, data);
+        ANCHORS.computeIfAbsent(level, k -> new ConcurrentHashMap<>()).put(anchorPos, entry);
+        Map<BlockPos, Entry> origins = BY_ORIGIN.computeIfAbsent(level, k -> new ConcurrentHashMap<>());
+        origins.put(anchorPos, entry);
+        if (captureOrigin != null) origins.put(captureOrigin, entry);
     }
 
     public static void unregister(ServerLevel level, BlockPos anchorPos) {
         if (level == null || anchorPos == null) return;
-        List<Entry> list = ENTRIES.get(level);
-        if (list != null) {
-            list.removeIf(e -> e.anchorPos().equals(anchorPos));
-        }
-        Map<BlockPos, Entry> byBlock = BY_BLOCK.get(level);
-        if (byBlock != null) {
-            byBlock.entrySet().removeIf(e -> e.getValue().anchorPos().equals(anchorPos));
-        }
+        Map<BlockPos, Entry> anchors = ANCHORS.get(level);
+        if (anchors != null) anchors.remove(anchorPos);
+        Map<BlockPos, Entry> origins = BY_ORIGIN.get(level);
+        if (origins != null) origins.values().removeIf(e -> e.anchorPos().equals(anchorPos));
     }
 
     public static void unregister(UUID cacheId) {
         if (cacheId == null) return;
-        for (ServerLevel level : ENTRIES.keySet()) {
-            List<Entry> list = ENTRIES.get(level);
-            if (list == null) continue;
-            for (Entry entry : new ArrayList<>(list)) {
+        for (ServerLevel level : new ArrayList<>(ANCHORS.keySet())) {
+            Map<BlockPos, Entry> anchors = ANCHORS.get(level);
+            if (anchors == null) continue;
+            for (Entry entry : new ArrayList<>(anchors.values())) {
                 if (entry.cacheId().equals(cacheId)) unregister(level, entry.anchorPos());
             }
         }
     }
 
-    public static Entry findForBlock(ServerLevel level, BlockPos pos) {
-        Map<BlockPos, Entry> byBlock = BY_BLOCK.get(level);
-        return byBlock == null ? null : byBlock.get(pos);
-    }
-
     public static UUID cacheIdAt(ServerLevel level, BlockPos anchorPos) {
-        List<Entry> list = ENTRIES.get(level);
-        if (list == null) return null;
-        for (Entry entry : list) {
-            if (entry.anchorPos().equals(anchorPos)) return entry.cacheId();
-        }
-        return null;
+        Map<BlockPos, Entry> anchors = ANCHORS.get(level);
+        Entry entry = anchors == null ? null : anchors.get(anchorPos);
+        return entry == null ? null : entry.cacheId();
     }
 
-    /** Finds the cached anchor covering a block of the assembly candidate set. */
-    public static Entry findForAnchor(ServerLevel level, Iterable<BlockPos> blocks) {
-        List<Entry> list = ENTRIES.get(level);
-        if (list == null || list.isEmpty()) return null;
-        java.util.Set<BlockPos> set = (blocks instanceof java.util.Set<BlockPos> s)
-                ? s
-                : new java.util.HashSet<>();
-        if (set.isEmpty()) for (BlockPos p : blocks) set.add(p);
-
-        Entry first = null;
-        for (Entry entry : list) {
-            if (!set.contains(entry.anchorPos())) continue;
-            if (!(level.getBlockEntity(entry.anchorPos()) instanceof CacheAnchorBlockEntity)) continue;
-            if (!entry.cacheId().equals(((CacheAnchorBlockEntity) level.getBlockEntity(entry.anchorPos())).getCacheId())) continue;
-            if (first != null) {
-                com.ironnest.sablecache.SableAssemblyCache.LOGGER.warn(
-                        "[SableCache] Multiple Cache Anchors detected in one assembly at {} and {}; using first found",
-                        first.anchorPos(), entry.anchorPos());
-            } else {
-                first = entry;
-            }
+    /**
+     * O(1) cache lookup for an assembly started at {@code origin}. Returns null for
+     * any assembly that is not the exact cached one (including nested sub-levels).
+     */
+    public static Entry findForOrigin(ServerLevel level, BlockPos origin) {
+        if (level == null || origin == null) return null;
+        Map<BlockPos, Entry> origins = BY_ORIGIN.get(level);
+        Entry entry = origins == null ? null : origins.get(origin);
+        if (entry == null) return null;
+        if (!(level.getBlockEntity(entry.anchorPos()) instanceof CacheAnchorBlockEntity anchor)
+                || !anchor.isValid()
+                || !entry.cacheId().equals(anchor.getCacheId())
+                || (!origin.equals(entry.anchorPos())
+                        && !origin.equals(anchor.getCaptureOrigin()))) {
+            unregister(level, entry.anchorPos());
+            registerAnchor(level, entry.anchorPos());
+            return null;
         }
-        return first;
+        return entry;
     }
 
-    /** Fallback scan for the first anchor in the assembly candidate set (first assembly). */
-    public static CacheAnchorBlockEntity findAnchorEntity(ServerLevel level, Iterable<BlockPos> blocks) {
+    /**
+     * Finds the anchor for the first (capturing) assembly at {@code origin}.
+     * Scans only the few anchor block entities on this level, never structure blocks.
+     */
+    public static CacheAnchorBlockEntity findForCapture(ServerLevel level, BlockPos origin) {
+        if (level == null || origin == null) return null;
+        Map<BlockPos, Entry> anchors = ANCHORS.get(level);
+        if (anchors == null || anchors.isEmpty()) return null;
         CacheAnchorBlockEntity first = null;
-        for (BlockPos pos : blocks) {
-            if (level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor) {
-                if (first != null) {
-                    com.ironnest.sablecache.SableAssemblyCache.LOGGER.warn(
-                            "[SableCache] Multiple Cache Anchors detected in one assembly at {} and {}; using first found",
-                            first.getBlockPos(), pos);
-                    return first;
-                }
-                first = anchor;
+        for (BlockPos pos : new ArrayList<>(anchors.keySet())) {
+            if (!(level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor)) {
+                unregister(level, pos);
+                continue;
             }
+            Entry entry = anchors.get(pos);
+            if (entry != null && entry.data() != null
+                    && !origin.equals(pos)
+                    && !origin.equals(entry.captureOrigin())) {
+                // Validated cache belongs to a different assembly (e.g. an enclosing sub-level).
+                continue;
+            }
+            if (first != null) {
+                SableAssemblyCache.LOGGER.warn(
+                        "[SableCache] Multiple Cache Anchors available for assembly at {}; using {}",
+                        origin, first.getBlockPos());
+                return first;
+            }
+            first = anchor;
         }
         return first;
-    }
-
-    public static BoundingBox3i boundsOf(Entry entry) {
-        int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
-        int maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
-        for (BlockPos rel : entry.data().relativePositions()) {
-            BlockPos p = entry.anchorPos().offset(rel);
-            minX = Math.min(minX, p.getX()); maxX = Math.max(maxX, p.getX());
-            minY = Math.min(minY, p.getY()); maxY = Math.max(maxY, p.getY());
-            minZ = Math.min(minZ, p.getZ()); maxZ = Math.max(maxZ, p.getZ());
-        }
-        return new BoundingBox3i(minX, minY, minZ, maxX, maxY, maxZ);
     }
 
     public static void clear(ServerLevel level) {
-        ENTRIES.remove(level);
-        BY_BLOCK.remove(level);
+        ANCHORS.remove(level);
+        BY_ORIGIN.remove(level);
     }
 
     public static void clearAll() {
-        ENTRIES.clear();
-        BY_BLOCK.clear();
+        ANCHORS.clear();
+        BY_ORIGIN.clear();
     }
 }
