@@ -48,7 +48,8 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         this.setChanged();
         if (this.level != null && !this.level.isClientSide) {
             BlockState state = this.level.getBlockState(this.worldPosition);
-            if (state.has(CacheAnchorBlock.CACHED) && state.getValue(CacheAnchorBlock.CACHED) != valid) {
+            if (state.getBlock() instanceof CacheAnchorBlock
+                    && state.getValue(CacheAnchorBlock.CACHED) != valid) {
                 this.level.setBlock(this.worldPosition, state.setValue(CacheAnchorBlock.CACHED, valid), 3);
             } else {
                 this.level.sendBlockUpdated(this.worldPosition, state, state, 3);
@@ -73,7 +74,7 @@ public class CacheAnchorBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void onLoad() {
+    public void onLoad() {
         super.onLoad();
         if (!(this.level instanceof ServerLevel serverLevel)) return;
         AnchorRegistry.unregister(serverLevel, this.worldPosition);

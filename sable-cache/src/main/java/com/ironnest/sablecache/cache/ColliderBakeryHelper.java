@@ -13,6 +13,7 @@ import dev.ryanhcode.sable.physics.impl.rapier.collider.PhysicsColliderBlockGett
 import dev.ryanhcode.sable.physics.impl.rapier.collider.RapierVoxelColliderBakery;
 import dev.ryanhcode.sable.physics.impl.rapier.collider.RapierVoxelColliderData;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.plot.ServerLevelPlot;
 import dev.ryanhcode.sable.util.LevelAccelerator;
 import net.minecraft.core.BlockPos;
@@ -79,7 +80,9 @@ public final class ColliderBakeryHelper {
         List<CachedSubLevelData.CachedSection> sections = new ArrayList<>();
         List<BlockPos> relativePositions = new ArrayList<>();
 
-        for (LevelChunk chunk : plot.getLoadedChunks()) {
+        for (PlotChunkHolder holder : plot.getLoadedChunks()) {
+            LevelChunk chunk = holder.getChunk();
+            if (chunk == null) continue;
             for (int sy = plotLevel.getMinSection(); sy < plotLevel.getMaxSection(); sy++) {
                 LevelChunkSection section = chunk.getSections()[chunk.getSectionIndex(sy)];
                 if (section.hasOnlyAir()) continue;

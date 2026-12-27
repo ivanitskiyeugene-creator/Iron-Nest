@@ -3,7 +3,6 @@ package com.ironnest.sablecache.cache;
 import com.ironnest.sablecache.SableAssemblyCache;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelResource;
@@ -74,7 +73,7 @@ public final class ServerCacheManager {
         Path file = this.fileFor(id);
         if (!Files.isRegularFile(file)) return null;
         try {
-            CompoundTag tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
+            CompoundTag tag = NbtIo.readCompressed(file);
             CachedSubLevelData data = CachedSubLevelData.fromNbt(tag);
             this.ram.put(id, data);
             return data;

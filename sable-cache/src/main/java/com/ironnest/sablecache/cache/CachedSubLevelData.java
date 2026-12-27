@@ -2,6 +2,7 @@ package com.ironnest.sablecache.cache;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import org.joml.Matrix3d;
@@ -32,12 +33,12 @@ public final class CachedSubLevelData {
             tag.putDouble("Restitution", this.restitution);
             tag.putBoolean("Liquid", this.liquid);
             if (this.callbackKey != null) tag.putString("Callback", this.callbackKey);
-            tag.putDoubleArray("Boxes", this.boxes);
+            tag.put("Boxes", writeDoubles(this.boxes));
             return tag;
         }
 
         public static ColliderRecipe fromNbt(CompoundTag tag) throws IOException {
-            double[] boxes = tag.getDoubleArray("Boxes");
+            double[] boxes = readDoubles(tag, "Boxes");
             if (boxes.length % 6 != 0) throw new IOException("Invalid collider box array");
             return new ColliderRecipe(
                     tag.getDouble("Friction"), tag.getDouble("Volume"), tag.getDouble("Restitution"),
@@ -104,12 +105,12 @@ public final class CachedSubLevelData {
         tag.putIntArray("RelPositions", coords);
 
         tag.putDouble("Mass", this.mass);
-        tag.putDoubleArray("ComOffset", new double[]{
-                this.centerOfMassOffset.x, this.centerOfMassOffset.y, this.centerOfMassOffset.z});
-        tag.putDoubleArray("Inertia", new double[]{
+        tag.put("ComOffset", writeDoubles(new double[]{
+                this.centerOfMassOffset.x, this.centerOfMassOffset.y, this.centerOfMassOffset.z}));
+        tag.put("Inertia", writeDoubles(new double[]{
                 this.inertiaTensor.m00(), this.inertiaTensor.m01(), this.inertiaTensor.m02(),
                 this.inertiaTensor.m10(), this.inertiaTensor.m11(), this.inertiaTensor.m12(),
-                this.inertiaTensor.m20(), this.inertiaTensor.m21(), this.inertiaTensor.m22()});
+                this.inertiaTensor.m20(), this.inertiaTensor.m21(), this.inertiaTensor.m22()}));
 
         ListTag paletteList = new ListTag();
         for (ColliderRecipe recipe : this.palette) paletteList.add(recipe.toNbt());
@@ -133,9 +134,9 @@ public final class CachedSubLevelData {
             positions.add(new BlockPos(coords[i], coords[i + 1], coords[i + 2]));
         }
 
-        double[] com = tag.getDoubleArray("ComOffset");
+        double[] com = readDoubles(tag, "ComOffset");
         if (com.length != 3) throw new IOException("Invalid center of mass offset");
-        double[] inertia = tag.getDoubleArray("Inertia");
+        double[] inertia = readDoubles(tag, "Inertia");
         if (inertia.length != 9) throw new IOException("Invalid inertia tensor");
         Matrix3d tensor = new Matrix3d(
                 inertia[0], inertia[1], inertia[2],
@@ -152,5 +153,19 @@ public final class CachedSubLevelData {
         }
         return new CachedSubLevelData(positions, tag.getDouble("Mass"),
                 new Vector3d(com[0], com[1], com[2]), tensor, palette, sections);
+    }
+
+    private static ListTag writeDoubles(double[] values) {
+        ListTag list = new ListTag();
+        for (double v : values) list.add(DoubleTag.valueOf(v));
+        return list;
+    }
+
+    private static double[] readDoubles(CompoundTag tag, String key) throws IOException {
+        if (!tag.contains(key, Tag.TAG_LIST)) throw new IOException("Missing double list " + key);
+        ListTag list = tag.getList(key, Tag.TAG_DOUBLE);
+        double[] values = new double[list.size()];
+        for (int i = 0; i < values.length; i++) values[i] = list.getDouble(i);
+        return values;
     }
 }
