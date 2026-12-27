@@ -17,7 +17,7 @@ import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
 import dev.ryanhcode.sable.sublevel.plot.ServerLevelPlot;
 import dev.ryanhcode.sable.util.LevelAccelerator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -213,7 +213,7 @@ public final class ColliderBakeryHelper {
 
     private static BlockSubLevelCollisionCallback resolveCallback(String key) {
         if (key == null) return null;
-        for (Block block : Registry.BLOCK) {
+        for (Block block : BuiltInRegistries.BLOCK) {
             BlockState state = block.defaultBlockState();
             BlockSubLevelCollisionCallback cb = BlockWithSubLevelCollisionCallback.sable$getCallback(state);
             if (cb != null && key.equals(cb.getClass().getName())) return cb;

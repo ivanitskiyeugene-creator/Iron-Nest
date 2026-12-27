@@ -4,8 +4,9 @@ import com.ironnest.sablecache.SableAssemblyCache;
 import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.LevelResource;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -45,7 +46,7 @@ public final class ServerCacheManager {
         instance = null;
     }
 
-    public static ServerCacheManager get(ServerLevel level) {
+    public static ServerCacheManager get(Level level) {
         return get(level.getServer());
     }
 
@@ -73,7 +74,7 @@ public final class ServerCacheManager {
         Path file = this.fileFor(id);
         if (!Files.isRegularFile(file)) return null;
         try {
-            CompoundTag tag = NbtIo.readCompressed(file);
+            CompoundTag tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
             CachedSubLevelData data = CachedSubLevelData.fromNbt(tag);
             this.ram.put(id, data);
             return data;
