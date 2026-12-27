@@ -80,9 +80,10 @@ public class CacheAnchorBlock extends Block implements EntityBlock {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor) {
             ServerCacheManager cache = ServerCacheManager.get(level);
             cache.invalidate(anchor.getCacheId());
-            AnchorRegistry.unregister(level, pos);
+            net.minecraft.server.level.ServerLevel serverLevel = (net.minecraft.server.level.ServerLevel) level;
+            AnchorRegistry.unregister(serverLevel, pos);
             anchor.setValid(false);
-            AnchorRegistry.registerAnchor((net.minecraft.server.level.ServerLevel) level, pos);
+            AnchorRegistry.registerAnchor(serverLevel, pos);
             player.displayClientMessage(INVALIDATED_MESSAGE, true);
             return InteractionResult.CONSUME;
         }
