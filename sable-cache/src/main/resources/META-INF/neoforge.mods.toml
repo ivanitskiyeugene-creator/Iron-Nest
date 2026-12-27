@@ -1,0 +1,37 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "${mod_license}"
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+description = '''
+Caches heavy Sable sub-level assembly computations (flood-fill, voxel colliders, mass properties)
+behind a placeable Cache Anchor block. Stores only a lightweight UUID in block NBT and a compressed
+NBT file in <world>/data/sable_cache/.
+'''
+
+[[mixins]]
+config = "sable_cache.mixins.json"
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.228,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "sable"
+type = "required"
+versionRange = "[2.0.3,)"
+ordering = "AFTER"
+side = "BOTH"
