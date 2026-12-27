@@ -66,7 +66,7 @@ public final class SableAssemblyCache {
         NeoForge.EVENT_BUS.addListener(ServerStartedEvent.class,
                 event -> ServerCacheManager.start(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> {
-            ServerCacheManager.get(event.getServer()).clear();
+            ServerCacheManager.flushOnStop();
             ServerCacheManager.stop();
             AnchorRegistry.clearAll();
         });

@@ -13,8 +13,11 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Two-tier (RAM + compressed NBT on disk) cache manager, scoped to the running server.
@@ -26,6 +29,7 @@ public final class ServerCacheManager {
 
     private final MinecraftServer server;
     private final ConcurrentHashMap<UUID, CachedSubLevelData> ram = new ConcurrentHashMap<>();
+    private final Set<CompletableFuture<?>> pendingIo = ConcurrentHashMap.newKeySet();
     private final Path directory;
 
     private ServerCacheManager(MinecraftServer server) {
@@ -90,7 +94,7 @@ public final class ServerCacheManager {
         if (id == null) return;
         this.ram.put(id, data);
         Path file = this.fileFor(id);
-        Util.ioPool().execute(() -> {
+        this.track(CompletableFuture.runAsync(() -> {
             try {
                 Files.createDirectories(this.directory);
                 Path tmp = this.directory.resolve(id + ".dat.tmp");
@@ -103,7 +107,7 @@ public final class ServerCacheManager {
             } catch (IOException e) {
                 SableAssemblyCache.LOGGER.error("[SableCache] Failed to write cache file {}", file, e);
             }
-        });
+        }, Util.ioPool()));
     }
 
     /** Removes the RAM entry and the file on disk (used by invalidation and block removal). */
@@ -111,17 +115,35 @@ public final class ServerCacheManager {
         if (id == null) return;
         this.ram.remove(id);
         Path file = this.fileFor(id);
-        Util.ioPool().execute(() -> {
+        this.track(CompletableFuture.runAsync(() -> {
             try {
                 Files.deleteIfExists(file);
             } catch (IOException e) {
                 SableAssemblyCache.LOGGER.warn("[SableCache] Failed to delete cache file {}", file, e);
             }
-        });
+        }, Util.ioPool()));
+    }
+
+    private void track(CompletableFuture<?> future) {
+        this.pendingIo.add(future);
+        future.whenComplete((v, e) -> this.pendingIo.remove(future));
     }
 
     public void invalidate(UUID id) {
         this.delete(id);
+    }
+
+    /** Waits for queued writes/deletes so nothing is lost when the server shuts down. */
+    public static void flushOnStop() {
+        ServerCacheManager manager = instance;
+        if (manager == null) return;
+        try {
+            CompletableFuture.allOf(manager.pendingIo.toArray(new CompletableFuture<?>[0]))
+                    .orTimeout(10, TimeUnit.SECONDS).join();
+        } catch (Exception e) {
+            SableAssemblyCache.LOGGER.warn("[SableCache] Timed out waiting for cache I/O on shutdown", e);
+        }
+        manager.clear();
     }
 
     public void clear() {
