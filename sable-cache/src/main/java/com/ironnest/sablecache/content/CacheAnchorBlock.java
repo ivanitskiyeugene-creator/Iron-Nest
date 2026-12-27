@@ -95,8 +95,12 @@ public class CacheAnchorBlock extends Block implements EntityBlock {
             return;
         }
         UUID removedId = null;
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor) {
-            removedId = anchor.getCacheId();
+        if (!level.isClientSide) {
+            if (level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor) {
+                removedId = anchor.getCacheId();
+            } else if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                removedId = AnchorRegistry.cacheIdAt(serverLevel, pos);
+            }
         }
         super.onRemove(state, level, pos, newState, isMoving);
         if (removedId != null) {

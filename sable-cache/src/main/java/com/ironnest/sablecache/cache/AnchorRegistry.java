@@ -71,6 +71,15 @@ public final class AnchorRegistry {
         return byBlock == null ? null : byBlock.get(pos);
     }
 
+    public static UUID cacheIdAt(ServerLevel level, BlockPos anchorPos) {
+        List<Entry> list = ENTRIES.get(level);
+        if (list == null) return null;
+        for (Entry entry : list) {
+            if (entry.anchorPos().equals(anchorPos)) return entry.cacheId();
+        }
+        return null;
+    }
+
     /** Finds the cached anchor covering a block of the assembly candidate set. */
     public static Entry findForAnchor(ServerLevel level, Iterable<BlockPos> blocks) {
         List<Entry> list = ENTRIES.get(level);
