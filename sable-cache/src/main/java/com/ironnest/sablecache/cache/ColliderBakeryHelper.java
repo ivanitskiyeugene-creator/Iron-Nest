@@ -1,6 +1,8 @@
 package com.ironnest.sablecache.cache;
 
 import com.ironnest.sablecache.SableAssemblyCache;
+import com.ironnest.sablecache.content.CacheAnchorBlock;
+import com.ironnest.sablecache.content.CacheAnchorBlockEntity;
 import dev.ryanhcode.sable.api.block.BlockSubLevelCollisionShape;
 import dev.ryanhcode.sable.api.block.BlockWithSubLevelCollisionCallback;
 import dev.ryanhcode.sable.api.physics.callback.BlockSubLevelCollisionCallback;
@@ -14,11 +16,10 @@ import dev.ryanhcode.sable.physics.impl.rapier.collider.RapierVoxelColliderBaker
 import dev.ryanhcode.sable.physics.impl.rapier.collider.RapierVoxelColliderData;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import dev.ryanhcode.sable.sublevel.plot.PlotChunkHolder;
-import dev.ryanhcode.sable.sublevel.plot.ServerLevelPlot;
 import dev.ryanhcode.sable.util.LevelAccelerator;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -35,6 +36,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Captures packed Rapier voxel section data on the first (uncached) assembly and
@@ -42,9 +44,12 @@ import java.util.Map;
  *
  * <p>Rapier collider handles are session-local native IDs, so the cache stores
  * reproducible collider recipes (friction/volume/restitution/boxes) + a palette
- * index per voxel instead of raw handles.
+ * index per voxel instead of raw handles. The moved anchor is discovered by its
+ * cacheId inside the assembled sub-level rather than guessed from coordinates.
  */
 public final class ColliderBakeryHelper {
+
+    public record CaptureResult(CachedSubLevelData data, BlockPos anchorPos) {}
 
     private ColliderBakeryHelper() {}
 
@@ -62,24 +67,21 @@ public final class ColliderBakeryHelper {
         }
     }
 
-    /** Called on the main server thread, after the sublevel has been assembled. */
-    public static CachedSubLevelData capture(ServerSubLevel subLevel, BlockPos movedAnchor) {
+    /** Called on the main server thread, after the sub-level has been assembled. */
+    public static CaptureResult capture(ServerSubLevel subLevel, UUID cacheId, BlockPos predictedAnchor) {
         ServerLevel plotLevel = subLevel.getLevel();
-        ServerLevelPlot plot = subLevel.getPlot();
 
         LevelAccelerator accelerator = new LevelAccelerator(plotLevel);
         RapierVoxelColliderBakery bakery = new RapierVoxelColliderBakery(accelerator);
 
-        int originSecX = SectionPos.blockToSectionCoord(movedAnchor.getX());
-        int originSecY = SectionPos.blockToSectionCoord(movedAnchor.getY());
-        int originSecZ = SectionPos.blockToSectionCoord(movedAnchor.getZ());
-
         Map<Integer, Integer> handleToPalette = new HashMap<>();
         List<CachedSubLevelData.ColliderRecipe> palette = new ArrayList<>();
-        List<CachedSubLevelData.CachedSection> sections = new ArrayList<>();
-        List<BlockPos> relativePositions = new ArrayList<>();
+        List<BlockPos> absolutePositions = new ArrayList<>();
+        List<SectionPos> occupiedSections = new ArrayList<>();
+        List<int[]> packedSections = new ArrayList<>();
+        BlockPos foundAnchor = null;
 
-        for (PlotChunkHolder holder : plot.getLoadedChunks()) {
+        for (PlotChunkHolder holder : subLevel.getPlot().getLoadedChunks()) {
             LevelChunk chunk = holder.getChunk();
             if (chunk == null) continue;
             for (int sy = plotLevel.getMinSection(); sy < plotLevel.getMaxSection(); sy++) {
@@ -97,16 +99,18 @@ public final class ColliderBakeryHelper {
                             if (state.isAir()) continue;
                             anySolid = true;
 
-                            BlockPos localPos = new BlockPos(
-                                    secPos.minBlockX() + bx - movedAnchor.getX(),
-                                    secPos.minBlockY() + by - movedAnchor.getY(),
-                                    secPos.minBlockZ() + bz - movedAnchor.getZ());
-                            relativePositions.add(localPos);
-
                             BlockPos plotPos = new BlockPos(
                                     secPos.minBlockX() + bx,
                                     secPos.minBlockY() + by,
                                     secPos.minBlockZ() + bz);
+                            absolutePositions.add(plotPos);
+
+                            if (state.getBlock() instanceof CacheAnchorBlock
+                                    && plotLevel.getBlockEntity(plotPos) instanceof CacheAnchorBlockEntity anchor
+                                    && cacheId.equals(anchor.getCacheId())) {
+                                foundAnchor = plotPos;
+                            }
+
                             VoxelNeighborhoodState neighborhood = VoxelNeighborhoodState.getState(accelerator, plotPos, chunk);
                             RapierVoxelColliderData collider = bakery.getPhysicsDataForBlock(state);
 
@@ -128,29 +132,76 @@ public final class ColliderBakeryHelper {
                     }
                 }
                 if (!anySolid) continue;
-                sections.add(new CachedSubLevelData.CachedSection(
-                        secPos.x() - originSecX, secPos.y() - originSecY, secPos.z() - originSecZ, packed));
+                occupiedSections.add(secPos);
+                packedSections.add(packed);
             }
+        }
+
+        BlockPos anchorPos = foundAnchor != null ? foundAnchor : predictedAnchor;
+        if (anchorPos == null) throw new IllegalStateException("Cache anchor not present in assembled sub-level");
+
+        int originSecX = SectionPos.blockToSectionCoord(anchorPos.getX());
+        int originSecY = SectionPos.blockToSectionCoord(anchorPos.getY());
+        int originSecZ = SectionPos.blockToSectionCoord(anchorPos.getZ());
+
+        List<BlockPos> relativePositions = new ArrayList<>(absolutePositions.size());
+        for (BlockPos p : absolutePositions) relativePositions.add(p.subtract(anchorPos));
+
+        List<CachedSubLevelData.CachedSection> sections = new ArrayList<>(occupiedSections.size());
+        for (int i = 0; i < occupiedSections.size(); i++) {
+            SectionPos secPos = occupiedSections.get(i);
+            sections.add(new CachedSubLevelData.CachedSection(
+                    secPos.x() - originSecX, secPos.y() - originSecY, secPos.z() - originSecZ,
+                    packedSections.get(i)));
         }
 
         MassData massData = subLevel.getMassTracker();
         Vector3dc com = massData.getCenterOfMass();
         Vector3d comOffset = com == null
                 ? new Vector3d(0.0, 0.0, 0.0)
-                : new Vector3d(com.x() - movedAnchor.getX(), com.y() - movedAnchor.getY(), com.z() - movedAnchor.getZ());
+                : new Vector3d(com.x() - anchorPos.getX(), com.y() - anchorPos.getY(), com.z() - anchorPos.getZ());
         Matrix3d inertia = new Matrix3d(massData.getInertiaTensor());
         double mass = massData.getMass();
 
-        // All positions and sections are relative to the anchor block, so any later
-        // assembly started at the anchor identifies this cache in O(1).
-        if (movedAnchor == null) throw new IllegalArgumentException("anchor required");
-
-        return new CachedSubLevelData(relativePositions, mass,
-                comOffset, inertia, palette, sections);
+        return new CaptureResult(new CachedSubLevelData(relativePositions, mass,
+                comOffset, inertia, palette, sections), anchorPos);
     }
 
-        private static CachedSubLevelData.ColliderRecipe recipeFor(ServerLevel level, BlockState state,
-                                                                RapierVoxelColliderData collider) {
+    /** Locates the anchor by cacheId inside the assembled sub-level, falling back to the predicted position. */
+    public static BlockPos findMovedAnchor(ServerSubLevel subLevel, UUID cacheId, BlockPos predictedAnchor) {
+        ServerLevel plotLevel = subLevel.getLevel();
+        if (predictedAnchor != null
+                && plotLevel.getBlockEntity(predictedAnchor) instanceof CacheAnchorBlockEntity anchor
+                && cacheId.equals(anchor.getCacheId())) {
+            return predictedAnchor;
+        }
+        for (PlotChunkHolder holder : subLevel.getPlot().getLoadedChunks()) {
+            LevelChunk chunk = holder.getChunk();
+            if (chunk == null) continue;
+            for (int sy = plotLevel.getMinSection(); sy < plotLevel.getMaxSection(); sy++) {
+                LevelChunkSection section = chunk.getSections()[chunk.getSectionIndex(sy)];
+                if (section.hasOnlyAir()) continue;
+                SectionPos secPos = SectionPos.of(chunk.getPos(), sy);
+                for (int bx = 0; bx < 16; bx++) {
+                    for (int bz = 0; bz < 16; bz++) {
+                        for (int by = 0; by < 16; by++) {
+                            if (!(section.getBlockState(bx, by, bz).getBlock() instanceof CacheAnchorBlock)) continue;
+                            BlockPos pos = new BlockPos(
+                                    secPos.minBlockX() + bx, secPos.minBlockY() + by, secPos.minBlockZ() + bz);
+                            if (plotLevel.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor
+                                    && cacheId.equals(anchor.getCacheId())) {
+                                return pos;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static CachedSubLevelData.ColliderRecipe recipeFor(ServerLevel level, BlockState state,
+                                                               RapierVoxelColliderData collider) {
         boolean liquid = VoxelNeighborhoodState.isLiquid(state);
         double friction = PhysicsBlockPropertyHelper.getFriction(state);
         double volume = PhysicsBlockPropertyHelper.getVolume(state);

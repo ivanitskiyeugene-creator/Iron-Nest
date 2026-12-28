@@ -77,18 +77,18 @@ public abstract class SubLevelAssemblyHelperMixin {
 
             ServerLevelPlot plot = subLevel.getPlot();
             ServerLevel plotLevel = subLevel.getLevel();
-            BlockPos movedAnchor = plot.getCenterBlock().offset(ctx.anchorOffset);
-            ctx.plotAnchor = movedAnchor;
-
-            if (!(plotLevel.getBlockEntity(movedAnchor) instanceof CacheAnchorBlockEntity moved)
-                    || !ctx.cacheId.equals(moved.getCacheId())) {
-                SableAssemblyCache.LOGGER.warn(
-                        "[SableCache] Anchor {} did not move with the sub-level; skipping cache",
-                        ctx.anchorPos);
-                return;
-            }
+            BlockPos predictedAnchor = plot.getCenterBlock().offset(ctx.anchorOffset);
+            ctx.plotAnchor = predictedAnchor;
 
             if (ctx.isCached()) {
+                BlockPos movedAnchor = ColliderBakeryHelper.findMovedAnchor(subLevel, ctx.cacheId, predictedAnchor);
+                if (movedAnchor == null
+                        || !(plotLevel.getBlockEntity(movedAnchor) instanceof CacheAnchorBlockEntity moved)) {
+                    SableAssemblyCache.LOGGER.warn(
+                            "[SableCache] Cached anchor {} not found in sub-level (origin={}, predicted={}, center={}, offset={}); skipping cache",
+                            ctx.anchorPos, ctx.origin, predictedAnchor, plot.getCenterBlock(), ctx.anchorOffset);
+                    return;
+                }
                 moved.setAnchorOffset(ctx.anchorOffset);
                 moved.setValid(true);
                 AnchorRegistry.register(plotLevel, movedAnchor, ctx.cacheId,
@@ -118,15 +118,28 @@ public abstract class SubLevelAssemblyHelperMixin {
                         ctx.cachedData.relativePositions().size(), elapsedMillis(ctx), ctx.cacheId);
             } else {
                 // Branch B: capture pre-computed geometry, colliders and mass properties.
-                CachedSubLevelData data = ColliderBakeryHelper.capture(subLevel, movedAnchor);
-                ServerCacheManager.get(level).save(ctx.cacheId, data);
-                moved.setAnchorOffset(ctx.anchorOffset);
+                // The anchor is discovered by cacheId inside the assembled sub-level;
+                // all cached positions are stored relative to that exact block.
+                ColliderBakeryHelper.CaptureResult result =
+                        ColliderBakeryHelper.capture(subLevel, ctx.cacheId, predictedAnchor);
+                BlockPos movedAnchor = result.anchorPos();
+                ctx.plotAnchor = movedAnchor;
+                BlockPos actualOffset = movedAnchor.subtract(ctx.origin);
+                if (!(plotLevel.getBlockEntity(movedAnchor) instanceof CacheAnchorBlockEntity moved)) {
+                    SableAssemblyCache.LOGGER.warn(
+                            "[SableCache] Captured data but anchor {} not readable at {}; skipping cache",
+                            ctx.anchorPos, movedAnchor);
+                    ServerCacheManager.get(level).delete(ctx.cacheId);
+                    return;
+                }
+                ServerCacheManager.get(level).save(ctx.cacheId, result.data());
+                moved.setAnchorOffset(actualOffset);
                 moved.setCaptureOrigin(ctx.origin);
                 moved.setValid(true);
                 AnchorRegistry.register(plotLevel, movedAnchor, ctx.cacheId,
-                        ctx.origin, ctx.anchorOffset, data);
+                        ctx.origin, actualOffset, result.data());
                 SableAssemblyCache.LOGGER.info("[SableCache] Captured {} blocks to cache in {} ms (id={})",
-                        data.relativePositions().size(), elapsedMillis(ctx), ctx.cacheId);
+                        result.data().relativePositions().size(), elapsedMillis(ctx), ctx.cacheId);
             }
         } catch (Throwable t) {
             SableAssemblyCache.LOGGER.error(
