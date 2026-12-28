@@ -26,11 +26,14 @@ public class CacheAnchorBlockEntity extends BlockEntity {
     public static final String TAG_CACHE_ID = "cacheId";
     public static final String TAG_IS_VALID = "isValid";
     public static final String TAG_CAPTURE_ORIGIN = "captureOrigin";
+    public static final String TAG_ANCHOR_OFFSET = "anchorOffset";
 
     private UUID cacheId = UUID.randomUUID();
     private boolean isValid = false;
-    /** The assembly origin of the first (capturing) assembly, may equal the anchor itself. */
+    /** The assembly origin of the first (capturing) assembly. */
     private BlockPos captureOrigin = BlockPos.ZERO;
+    /** Constant offset anchorPos - captureOrigin, used for O(1) cache identification. */
+    private BlockPos anchorOffset = BlockPos.ZERO;
 
     public CacheAnchorBlockEntity(BlockPos pos, BlockState state) {
         super(SableAssemblyCache.CACHE_ANCHOR_BE.get(), pos, state);
@@ -48,9 +51,19 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         return this.captureOrigin;
     }
 
+    public BlockPos getAnchorOffset() {
+        return this.anchorOffset;
+    }
+
     public void setCaptureOrigin(BlockPos captureOrigin) {
         if (this.captureOrigin.equals(captureOrigin)) return;
         this.captureOrigin = captureOrigin;
+        this.setChanged();
+    }
+
+    public void setAnchorOffset(BlockPos anchorOffset) {
+        if (this.anchorOffset.equals(anchorOffset)) return;
+        this.anchorOffset = anchorOffset;
         this.setChanged();
     }
 
@@ -76,6 +89,8 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         tag.putBoolean(TAG_IS_VALID, this.isValid);
         tag.putIntArray(TAG_CAPTURE_ORIGIN, new int[]{
                 this.captureOrigin.getX(), this.captureOrigin.getY(), this.captureOrigin.getZ()});
+        tag.putIntArray(TAG_ANCHOR_OFFSET, new int[]{
+                this.anchorOffset.getX(), this.anchorOffset.getY(), this.anchorOffset.getZ()});
     }
 
     @Override
@@ -88,6 +103,10 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         int[] origin = tag.getIntArray(TAG_CAPTURE_ORIGIN);
         if (origin.length == 3) {
             this.captureOrigin = new BlockPos(origin[0], origin[1], origin[2]);
+        }
+        int[] offset = tag.getIntArray(TAG_ANCHOR_OFFSET);
+        if (offset.length == 3) {
+            this.anchorOffset = new BlockPos(offset[0], offset[1], offset[2]);
         }
     }
 
@@ -103,7 +122,7 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         CachedSubLevelData data = ServerCacheManager.get(serverLevel).get(this.cacheId);
         if (data != null) {
             AnchorRegistry.register(serverLevel, this.worldPosition,
-                    this.cacheId, this.captureOrigin, data);
+                    this.cacheId, this.captureOrigin, this.anchorOffset, data);
         } else {
             this.isValid = false;
             AnchorRegistry.registerAnchor(serverLevel, this.worldPosition);

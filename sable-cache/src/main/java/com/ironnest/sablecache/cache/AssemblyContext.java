@@ -10,6 +10,7 @@ public final class AssemblyContext {
 
     private static final ThreadLocal<AssemblyContext> CURRENT = new ThreadLocal<>();
 
+    public final long startedNanos = System.nanoTime();
     public final BlockPos anchorPos;
     public final BlockPos origin;
     /** Constant offset from the assembly origin to the Cache Anchor block. */
