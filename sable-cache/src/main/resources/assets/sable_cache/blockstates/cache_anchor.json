@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "cached=false": { "model": "sable_cache:block/cache_anchor_uncached" },
+    "cached=true": { "model": "sable_cache:block/cache_anchor_cached" }
+  }
+}

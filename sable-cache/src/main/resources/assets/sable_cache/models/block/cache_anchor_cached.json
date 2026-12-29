@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "sable_cache:block/cache_anchor_cached"
+  }
+}

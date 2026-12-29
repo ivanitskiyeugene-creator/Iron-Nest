@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "com.ironnest.sablecache.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MassTrackerAccessor",
+    "ServerSubLevelMixin",
+    "SubLevelAssemblyHelperGatherMixin",
+    "SubLevelAssemblyHelperMixin",
+    "SubLevelContainerMixin",
+    "SubLevelPhysicsSystemMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
