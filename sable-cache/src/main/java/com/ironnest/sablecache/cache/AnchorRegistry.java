@@ -12,10 +12,9 @@ import net.minecraft.world.level.ChunkPos;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -211,18 +210,31 @@ public final class AnchorRegistry {
         return anchorFound;
     }
 
-    /** Checks both the persisted states and the exact non-air assembly candidate set. */
+    /** Checks both the persisted states and the exact non-air assembly candidate set in one pass. */
     public static boolean matchesAssembly(ServerLevel level, Entry entry, CachedSubLevelData data,
                                           Iterable<BlockPos> blocks) {
-        if (!isCurrent(level, entry, data) || blocks == null) return false;
-        Set<BlockPos> expected = new HashSet<>();
-        for (BlockPos relative : data.relativePositions()) expected.add(entry.anchorPos().offset(relative));
-        Set<BlockPos> actual = new HashSet<>();
+        if (level == null || entry == null || data == null || blocks == null
+                || data.relativePositions().isEmpty()
+                || data.relativePositions().size() != data.stateSignatures().size()) return false;
+        if (!(level.getBlockEntity(entry.anchorPos()) instanceof CacheAnchorBlockEntity anchor)
+                || !anchor.isValid() || !entry.cacheId().equals(anchor.getCacheId())) return false;
+
+        Map<BlockPos, String> actual = new HashMap<>();
         for (BlockPos pos : blocks) {
             if (pos == null) return false;
-            if (!level.getBlockState(pos).isAir()) actual.add(pos);
+            var state = level.getBlockState(pos);
+            if (!state.isAir()) actual.put(pos, CacheAnchorBlock.signature(state));
         }
-        return expected.equals(actual);
+        if (actual.size() != data.relativePositions().size()) return false;
+
+        boolean anchorFound = false;
+        for (int i = 0; i < data.relativePositions().size(); i++) {
+            BlockPos pos = entry.anchorPos().offset(data.relativePositions().get(i));
+            if (pos.equals(entry.anchorPos())) anchorFound = true;
+            String signature = actual.get(pos);
+            if (signature == null || !signature.equals(data.stateSignatures().get(i))) return false;
+        }
+        return anchorFound;
     }
 
     /**
