@@ -40,6 +40,14 @@ public class CacheAnchorBlock extends Block implements EntityBlock {
             Component.literal("[SableCache] Cache invalidated. Will rebuild on next assembly.")
                     .withStyle(ChatFormatting.YELLOW);
 
+    /** Returns a stable signature which ignores the cache's own validity flag. */
+    public static String signature(BlockState state) {
+        if (state.getBlock() instanceof CacheAnchorBlock) {
+            return state.setValue(CACHED, false).toString();
+        }
+        return state.toString();
+    }
+
     public CacheAnchorBlock() {
         super(Properties.of()
                 .mapColor(net.minecraft.world.level.material.MapColor.METAL)

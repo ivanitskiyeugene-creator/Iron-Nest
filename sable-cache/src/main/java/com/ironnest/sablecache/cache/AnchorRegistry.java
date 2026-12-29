@@ -1,6 +1,7 @@
 package com.ironnest.sablecache.cache;
 
 import com.ironnest.sablecache.SableAssemblyCache;
+import com.ironnest.sablecache.content.CacheAnchorBlock;
 import com.ironnest.sablecache.content.CacheAnchorBlockEntity;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -205,7 +206,7 @@ public final class AnchorRegistry {
         for (int i = 0; i < data.relativePositions().size(); i++) {
             BlockPos pos = entry.anchorPos().offset(data.relativePositions().get(i));
             if (pos.equals(entry.anchorPos())) anchorFound = true;
-            if (!level.getBlockState(pos).toString().equals(data.stateSignatures().get(i))) return false;
+            if (!CacheAnchorBlock.signature(level.getBlockState(pos)).equals(data.stateSignatures().get(i))) return false;
         }
         return anchorFound;
     }

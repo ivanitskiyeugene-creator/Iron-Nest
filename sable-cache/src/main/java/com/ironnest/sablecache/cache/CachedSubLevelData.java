@@ -75,7 +75,7 @@ public final class CachedSubLevelData {
     private final Matrix3d inertiaTensor;
     private final List<ColliderRecipe> palette;
     private final List<CachedSection> sections;
-    /** BlockState.toString() values, aligned with relativePositions. */
+    /** Normalized BlockState signatures, aligned with relativePositions. */
     private final List<String> stateSignatures;
 
     public CachedSubLevelData(List<BlockPos> relativePositions, double mass,

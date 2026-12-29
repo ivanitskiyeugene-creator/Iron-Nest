@@ -103,7 +103,7 @@ public final class ColliderBakeryHelper {
                                     secPos.minBlockY() + by,
                                     secPos.minBlockZ() + bz);
                             absolutePositions.add(plotPos);
-                            stateSignatures.add(state.toString());
+                            stateSignatures.add(CacheAnchorBlock.signature(state));
 
                             if (state.getBlock() instanceof CacheAnchorBlock
                                     && plotLevel.getBlockEntity(plotPos) instanceof CacheAnchorBlockEntity anchor
