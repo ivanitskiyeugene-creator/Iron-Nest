@@ -23,9 +23,19 @@ public abstract class ServerSubLevelMixin {
     @Inject(method = "buildMassTracker", at = @At("HEAD"), cancellable = true)
     private void sableCache$restoreMassTracker(CallbackInfo ci) {
         AssemblyContext ctx = AssemblyContext.current();
-        if (ctx == null || !ctx.isCached() || ctx.plotAnchor == null) return;
+        if (ctx == null || !ctx.isCached() || !ctx.massRestoreEnabled) return;
+
+        ServerSubLevel self = (ServerSubLevel) (Object) this;
+        if (ctx.subLevel != null && ctx.subLevel != self) return;
+        if (ctx.subLevel == null) ctx.subLevel = self;
+        if (ctx.plotAnchor == null) {
+            // onSubLevelAdded builds mass before allocateNewSubLevel returns.
+            // Initialize the predicted anchor here, not in a later RETURN hook.
+            ctx.plotAnchor = self.getPlot().getCenterBlock().offset(ctx.anchorOffset);
+        }
 
         CachedSubLevelData data = ctx.cachedData;
+        ctx.massRestored = true;
         MassTracker tracker = new MassTracker();
         MassTrackerAccessor accessor = (MassTrackerAccessor) (Object) tracker;
         accessor.sableCache$setMass(data.mass());

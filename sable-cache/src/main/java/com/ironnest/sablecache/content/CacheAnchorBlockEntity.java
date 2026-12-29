@@ -1,9 +1,8 @@
 package com.ironnest.sablecache.content;
 
 import com.ironnest.sablecache.SableAssemblyCache;
+import com.ironnest.sablecache.cache.AssemblyContext;
 import com.ironnest.sablecache.cache.AnchorRegistry;
-import com.ironnest.sablecache.cache.CachedSubLevelData;
-import com.ironnest.sablecache.cache.ServerCacheManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -108,30 +107,26 @@ public class CacheAnchorBlockEntity extends BlockEntity {
         if (offset.length == 3) {
             this.anchorOffset = new BlockPos(offset[0], offset[1], offset[2]);
         }
+        // Sable can create a replacement block entity before loading its NBT.
+        // Re-register after the real cacheId and validity flags are available.
+        if (this.level instanceof ServerLevel serverLevel) {
+            AnchorRegistry.registerAnchor(serverLevel, this.worldPosition);
+        }
     }
 
     @Override
     public void onLoad() {
         super.onLoad();
         if (!(this.level instanceof ServerLevel serverLevel)) return;
-        AnchorRegistry.unregister(serverLevel, this.worldPosition);
-        if (!this.isValid) {
-            AnchorRegistry.registerAnchor(serverLevel, this.worldPosition);
-            return;
-        }
-        CachedSubLevelData data = ServerCacheManager.get(serverLevel).get(this.cacheId);
-        if (data != null) {
-            AnchorRegistry.register(serverLevel, this.worldPosition,
-                    this.cacheId, this.captureOrigin, this.anchorOffset, data);
-        } else {
-            this.isValid = false;
-            AnchorRegistry.registerAnchor(serverLevel, this.worldPosition);
-        }
+        // registerAnchor relocates an existing cacheId instead of deleting it;
+        // this is required when the same anchor moves into a sub-level.
+        AnchorRegistry.registerAnchor(serverLevel, this.worldPosition);
     }
 
     @Override
     public void setRemoved() {
-        if (this.level instanceof ServerLevel serverLevel) {
+        if (this.level instanceof ServerLevel serverLevel
+                && !AssemblyContext.isCacheAssemblyActive()) {
             AnchorRegistry.unregister(serverLevel, this.worldPosition);
         }
         super.setRemoved();

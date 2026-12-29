@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import org.joml.Matrix3d;
 import org.joml.Vector3d;
@@ -23,7 +24,7 @@ import java.util.List;
  */
 public final class CachedSubLevelData {
 
-    public static final int FORMAT_VERSION = 3;
+    public static final int FORMAT_VERSION = 4;
 
     /** Describes how to recreate one Rapier voxel collider in the current session. */
     public record ColliderRecipe(double friction, double volume, double restitution,
@@ -74,19 +75,27 @@ public final class CachedSubLevelData {
     private final Matrix3d inertiaTensor;
     private final List<ColliderRecipe> palette;
     private final List<CachedSection> sections;
+    /** BlockState.toString() values, aligned with relativePositions. */
+    private final List<String> stateSignatures;
 
     public CachedSubLevelData(List<BlockPos> relativePositions, double mass,
                               Vector3d centerOfMassOffset, Matrix3d inertiaTensor,
-                              List<ColliderRecipe> palette, List<CachedSection> sections) {
+                              List<ColliderRecipe> palette, List<CachedSection> sections,
+                              List<String> stateSignatures) {
+        if (relativePositions.size() != stateSignatures.size()) {
+            throw new IllegalArgumentException("Block positions and state signatures must have the same size");
+        }
         this.relativePositions = List.copyOf(relativePositions);
         this.mass = mass;
         this.centerOfMassOffset = centerOfMassOffset;
         this.inertiaTensor = new Matrix3d(inertiaTensor);
         this.palette = List.copyOf(palette);
         this.sections = List.copyOf(sections);
+        this.stateSignatures = List.copyOf(stateSignatures);
     }
 
     public List<BlockPos> relativePositions() { return this.relativePositions; }
+    public List<String> stateSignatures() { return this.stateSignatures; }
     public double mass() { return this.mass; }
     public Vector3d centerOfMassOffset() { return this.centerOfMassOffset; }
     public Matrix3d inertiaTensor() { return this.inertiaTensor; }
@@ -105,6 +114,10 @@ public final class CachedSubLevelData {
             coords[i * 3 + 2] = p.getZ();
         }
         tag.putIntArray("RelPositions", coords);
+
+        ListTag signatures = new ListTag();
+        for (String signature : this.stateSignatures) signatures.add(StringTag.valueOf(signature));
+        tag.put("StateSignatures", signatures);
 
         tag.putDouble("Mass", this.mass);
         tag.put("ComOffset", writeDoubles(new double[]{
@@ -130,7 +143,9 @@ public final class CachedSubLevelData {
             throw new IOException("Unsupported cache version " + version + " (expected " + FORMAT_VERSION + ")");
         }
         int[] coords = tag.getIntArray("RelPositions");
-        if (coords.length % 3 != 0) throw new IOException("Invalid relative positions array");
+        if (coords.length == 0 || coords.length % 3 != 0) {
+            throw new IOException("Invalid or empty relative positions array");
+        }
         List<BlockPos> positions = new ArrayList<>(coords.length / 3);
         for (int i = 0; i < coords.length; i += 3) {
             positions.add(new BlockPos(coords[i], coords[i + 1], coords[i + 2]));
@@ -153,8 +168,18 @@ public final class CachedSubLevelData {
         for (Tag t : tag.getList("Sections", Tag.TAG_COMPOUND)) {
             sections.add(CachedSection.fromNbt((CompoundTag) t));
         }
-        return new CachedSubLevelData(positions, tag.getDouble("Mass"),
-                new Vector3d(com[0], com[1], com[2]), tensor, palette, sections);
+        if (sections.isEmpty()) throw new IOException("Cache contains no captured sections");
+
+        List<String> signatures = new ArrayList<>(positions.size());
+        ListTag signatureTags = tag.getList("StateSignatures", Tag.TAG_STRING);
+        for (int i = 0; i < signatureTags.size(); i++) signatures.add(signatureTags.getString(i));
+        if (signatures.size() != positions.size()) {
+            throw new IOException("Block positions and state signatures do not match");
+        }
+        double mass = tag.getDouble("Mass");
+        if (!Double.isFinite(mass) || mass <= 0.0) throw new IOException("Invalid cached mass");
+        return new CachedSubLevelData(positions, mass,
+                new Vector3d(com[0], com[1], com[2]), tensor, palette, sections, signatures);
     }
 
     private static ListTag writeDoubles(double[] values) {

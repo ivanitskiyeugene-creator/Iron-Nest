@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Branch V: O(1) cache identification by assembly origin, then skip the BFS / flood-fill. */
+/** Uses a validated cache to skip the BFS / flood-fill when the structure is unchanged. */
 @Mixin(SubLevelAssemblyHelper.class)
 public abstract class SubLevelAssemblyHelperGatherMixin {
 
@@ -28,6 +28,8 @@ public abstract class SubLevelAssemblyHelperGatherMixin {
                                                  int maximumBlocksToAssemble,
                                                  @Nullable FrontierPredicate frontierPredicate,
                                                  CallbackInfoReturnable<GatherResult> cir) {
+        // A custom frontier predicate can intentionally select a different set.
+        if (frontierPredicate != null) return;
         AnchorRegistry.Entry entry = AnchorRegistry.findForOrigin(level, gatherOrigin);
         if (entry == null) return;
 
@@ -42,6 +44,10 @@ public abstract class SubLevelAssemblyHelperGatherMixin {
             AnchorRegistry.registerAnchor(level, entry.anchorPos());
             return;
         }
+        if (!AnchorRegistry.isCurrent(level, entry, data)) {
+            // Let Sable gather the current structure and recapture it afterwards.
+            return;
+        }
 
         Set<BlockPos> blocks = new HashSet<>(data.relativePositions().size() * 2);
         int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE;
@@ -54,7 +60,11 @@ public abstract class SubLevelAssemblyHelperGatherMixin {
             minZ = Math.min(minZ, pos.getZ()); maxZ = Math.max(maxZ, pos.getZ());
         }
         if (blocks.isEmpty()) {
-            cir.setReturnValue(new GatherResult(null, 0, null, GatherResult.State.NO_BLOCKS));
+            // An empty in-memory entry is corrupt too; use the real BFS instead
+            // of turning it into a successful-looking empty assembly.
+            anchor.setValid(false);
+            AnchorRegistry.unregister(level, entry.anchorPos());
+            AnchorRegistry.registerAnchor(level, entry.anchorPos());
             return;
         }
         if (blocks.size() > maximumBlocksToAssemble) {

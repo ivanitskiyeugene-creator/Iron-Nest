@@ -1,5 +1,6 @@
 package com.ironnest.sablecache.content;
 
+import com.ironnest.sablecache.cache.AssemblyContext;
 import com.ironnest.sablecache.cache.AnchorRegistry;
 import com.ironnest.sablecache.cache.ServerCacheManager;
 import net.minecraft.ChatFormatting;
@@ -75,6 +76,17 @@ public class CacheAnchorBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos,
+                           BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        if (!level.isClientSide && !isMoving && !AssemblyContext.isCacheAssemblyActive()
+                && level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor
+                && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            AnchorRegistry.registerAnchor(serverLevel, anchor.getBlockPos());
+        }
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hitResult) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof CacheAnchorBlockEntity anchor) {
@@ -93,6 +105,12 @@ public class CacheAnchorBlock extends Block implements EntityBlock {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.getBlock() == newState.getBlock()) {
+            super.onRemove(state, level, pos, newState, isMoving);
+            return;
+        }
+        // Sable moves the anchor by removing the old block and creating a new
+        // one with the same cacheId. That is a relocation, not destruction.
+        if (isMoving || AssemblyContext.isCacheAssemblyActive()) {
             super.onRemove(state, level, pos, newState, isMoving);
             return;
         }
